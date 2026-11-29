@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import axios from "axios";
 import { API } from "../config/api";
+import { useToast } from "./useToast";
 
 // ---- Types ----
 interface User {
@@ -15,7 +16,7 @@ interface User {
     location: string;
     domain: string;
     bio: string;
-    savedJobs?: string[]; // 👈 ADD THIS
+    savedJobs?: string[];
 }
 
 interface AuthContextType {
@@ -34,6 +35,7 @@ interface RegisterData {
     username: string;
     email: string;
     password: string;
+    confirmPassword: string;
 }
 
 interface LoginData {
@@ -41,11 +43,10 @@ interface LoginData {
     password: string;
 }
 
-// ---- Context ----
-const AuthContext = createContext<AuthContextType>(null!); // 👈 Fixed TS error
+const AuthContext = createContext<AuthContextType>(null!);
 
-// ---- Provider ----
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+    const toast = useToast();
     const [user, setUser] = useState<User | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             try {
                 const res = await axios.get(API.profile, { withCredentials: true });
                 setUser(res.data.user);
-            } catch (error) {
+            } catch {
                 setUser(null);
             } finally {
                 setLoadingUser(false);
@@ -65,26 +66,42 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         fetchUser();
     }, []);
 
-    // ... rest of your existing functions (register, login, logout, ClearMessage) remain the same ...
-
-    const register = async ({ username, email, password }: RegisterData) => {
+    const register = async ({
+        username,
+        email,
+        password,
+        confirmPassword,
+    }: RegisterData) => {
         setError(null);
         setSuccess(null);
 
-        try {
-            const response = await axios.post(API.register, {
-                username,
-                email,
-                password,
-            });
+        if (password !== confirmPassword) {
+            const message = "Passwords do not match";
+            setError(message);
+            toast.warning(message);
+            return false;
+        }
 
-            setSuccess(response.data.message);
-            return true; // 👈 Return boolean as per interface
-        } catch (err: any) {
-            const message = err.response?.data?.message;
+        try {
+            const response = await axios.post(
+                API.register,
+                { username, email, password, confirmPassword },
+                { withCredentials: true }
+            );
+
+            const message = response.data.message || "Registration successful";
+            setSuccess(message);
+            toast.success(message);
+            return true;
+        } catch (err: unknown) {
+            const message =
+                axios.isAxiosError(err) && err.response?.data?.message
+                    ? err.response.data.message
+                    : "Registration failed. Please try again.";
             setError(message);
             setSuccess(null);
-            return false; // 👈 Return boolean
+            toast.error(message);
+            return false;
         }
     };
 
@@ -98,13 +115,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 { username, password },
                 { withCredentials: true }
             );
-            setSuccess(response.data.message);
+            const message = response.data.message || "Login successful";
+            setSuccess(message);
             setUser(response.data.user);
+            toast.success(message);
             return response.data.user;
-        } catch (err: any) {
-            const message = err.response?.data?.message;
+        } catch (err: unknown) {
+            const message =
+                axios.isAxiosError(err) && err.response?.data?.message
+                    ? err.response.data.message
+                    : "Unable to sign in. Please try again.";
             setError(message);
             setSuccess(null);
+            toast.error(message);
             throw err;
         }
     };
@@ -112,30 +135,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const logout = async () => {
         try {
             await axios.post(API.logout, {}, { withCredentials: true });
+            toast.success("Logged out successfully");
         } catch (error) {
             console.error("Logout failed: ", error);
+            toast.warning("Signed out locally. Server logout may have failed.");
         } finally {
             setUser(null);
         }
     };
 
-    const ClearMessage = () => {
+    const ClearMessage = useCallback(() => {
         setSuccess(null);
         setError(null);
-    };
+    }, []);
 
     return (
-        <AuthContext.Provider value={{
-            user,
-            setUser,
-            register,
-            error,
-            logout,
-            success,
-            login,
-            ClearMessage,
-            loadingUser
-        }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                setUser,
+                register,
+                error,
+                logout,
+                success,
+                login,
+                ClearMessage,
+                loadingUser,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );
