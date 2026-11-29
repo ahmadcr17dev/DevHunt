@@ -1,17 +1,18 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
-import { FiEye, FiEyeOff, FiArrowLeft, FiUser, FiLock } from "react-icons/fi";
+import { FiArrowLeft, FiUser, FiLock } from "react-icons/fi";
+import FormField from "./FormFields";
+import Button from "./Button";
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login, error, success, ClearMessage, loadingUser, user } = useAuth();
+  const { login, ClearMessage, loadingUser, user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     username: "",
     password: "",
   });
-  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     ClearMessage();
@@ -50,9 +51,6 @@ const Login = () => {
     }
   };
 
-  const fieldClass =
-    "auth-field w-full rounded-xl border border-border/80 bg-bg/40 py-3 pl-11 pr-4 text-sm text-ink outline-none transition-all duration-200 placeholder:text-muted/55 hover:border-accent/40 focus:border-accent focus:bg-surface focus:ring-4 focus:ring-accent/15 sm:rounded-2xl sm:py-3.5 sm:pl-12 sm:text-base";
-
   return (
     <div className="auth-shell relative flex min-h-dvh bg-bg">
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -66,16 +64,16 @@ const Login = () => {
         <aside className="auth-aside relative hidden flex-col justify-between self-stretch py-8 lg:flex xl:py-12">
           <NavLink
             to="/"
-            className="auth-fade-1 inline-flex w-fit font-display text-2xl font-bold tracking-tight text-ink transition-colors hover:text-accent xl:text-3xl"
+            className="auth-fade-1 inline-flex w-fit font-display text-xl font-bold tracking-tight text-ink transition-colors hover:text-accent xl:text-2xl"
           >
             DevHunt
           </NavLink>
 
           <div className="max-w-md">
-            <p className="auth-fade-2 font-display text-3xl font-semibold leading-tight text-ink capitalize xl:text-4xl">
+            <p className="auth-fade-2 font-display text-2xl font-semibold leading-tight text-ink capitalize xl:text-3xl">
               Pick Up Where Your Next Role Begins.
             </p>
-            <p className="auth-fade-3 mt-3 text-sm leading-relaxed text-muted xl:mt-4 xl:text-base">
+            <p className="auth-fade-3 mt-3 text-sm leading-relaxed text-muted xl:mt-4">
               Sign in to browse focused developer jobs, manage applications, and keep your profile ready for teams that build.
             </p>
 
@@ -98,33 +96,33 @@ const Login = () => {
 
         <main className="flex w-full items-center justify-center py-2 sm:py-4 md:py-6">
           <div className="auth-panel relative flex w-full max-w-sm flex-col rounded-2xl border border-border/70 bg-surface/95 shadow-xl backdrop-blur-xl sm:max-w-md sm:rounded-3xl sm:shadow-2xl md:max-w-lg">
-            <div className="auth-panel-accent" aria-hidden="true" />
-
             <div className="auth-panel-body flex flex-1 flex-col justify-between">
               <div>
-                <NavLink
-                  to="/"
-                  className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-accent lg:hidden"
-                >
-                  <FiArrowLeft size={16} />
-                  Back to home
-                </NavLink>
+                <div className="mb-6 flex flex-col gap-4 lg:hidden sm:mb-7 sm:gap-5">
+                  <NavLink
+                    to="/"
+                    className="inline-flex w-fit items-center gap-2 text-xs font-medium text-muted transition-colors hover:text-accent sm:text-sm"
+                  >
+                    <FiArrowLeft size={15} />
+                    Back to home
+                  </NavLink>
 
-                <NavLink
-                  to="/"
-                  className="font-display text-xl font-bold tracking-tight text-ink transition-colors hover:text-accent sm:text-2xl lg:hidden"
-                >
-                  DevHunt
-                </NavLink>
+                  <NavLink
+                    to="/"
+                    className="block font-display text-xl font-bold tracking-tight text-ink transition-colors hover:text-accent sm:text-2xl"
+                  >
+                    DevHunt
+                  </NavLink>
+                </div>
 
-                <div className="auth-fade-2 mt-3 sm:mt-4 lg:mt-0">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-accent">
+                <div className="auth-fade-2">
+                  <p className="text-[0.6875rem] font-semibold uppercase tracking-widest text-accent sm:text-xs">
                     Account access
                   </p>
-                  <h1 className="mt-1.5 font-display text-2xl font-semibold text-ink sm:mt-2 sm:text-3xl md:text-4xl">
+                  <h1 className="mt-1.5 font-display text-xl font-semibold text-ink sm:mt-2 sm:text-2xl md:text-3xl">
                     Welcome Back
                   </h1>
-                  <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted sm:mt-2 sm:text-base">
+                  <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted sm:mt-2 sm:text-sm">
                     Log in to continue to your DevHunt account.
                   </p>
                 </div>
@@ -134,87 +132,44 @@ const Login = () => {
                 className="auth-fade-3 auth-form mt-5 flex flex-col gap-3.5 sm:mt-7 sm:gap-5 md:mt-8"
                 onSubmit={HandleLogin}
               >
-                <div className="flex flex-col gap-1.5 sm:gap-2">
-                  <label className="block text-sm font-medium text-ink" htmlFor="username">
-                    Username
-                  </label>
-                  <div className="relative">
-                    <FiUser
-                      className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted sm:left-4"
-                      size={16}
-                    />
-                    <input
-                      id="username"
-                      type="text"
-                      placeholder="Enter your username"
-                      className={fieldClass}
-                      name="username"
-                      value={formData.username}
-                      onChange={HandleChange}
-                      minLength={7}
-                      maxLength={15}
-                      required
-                      autoComplete="username"
-                    />
-                  </div>
-                </div>
+                <FormField
+                  label="Username"
+                  name="username"
+                  icon={FiUser}
+                  placeholder="Enter your username"
+                  value={formData.username}
+                  onChange={HandleChange}
+                  minLength={7}
+                  maxLength={15}
+                  required
+                  autoComplete="username"
+                />
 
-                <div className="flex flex-col gap-1.5 sm:gap-2">
-                  <label className="block text-sm font-medium text-ink" htmlFor="password">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <FiLock
-                      className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted sm:left-4"
-                      size={16}
-                    />
-                    <input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Enter your password"
-                      className={`${fieldClass} pr-11 sm:pr-12`}
-                      name="password"
-                      value={formData.password}
-                      onChange={HandleChange}
-                      minLength={8}
-                      required
-                      autoComplete="current-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-muted transition-colors hover:bg-accent-soft hover:text-accent sm:right-3.5"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
-                    </button>
-                  </div>
-                </div>
+                <FormField
+                  label="Password"
+                  name="password"
+                  type="password"
+                  icon={FiLock}
+                  placeholder="Enter your password"
+                  value={formData.password}
+                  onChange={HandleChange}
+                  minLength={8}
+                  required
+                  autoComplete="current-password"
+                />
 
-                {error && (
-                  <div className="auth-alert rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 sm:rounded-2xl sm:px-4 sm:py-3">
-                    <p className="text-sm font-medium text-warning">{error}</p>
-                  </div>
-                )}
-
-                {success && (
-                  <div className="auth-alert rounded-xl border border-success/30 bg-success/10 px-3 py-2.5 sm:rounded-2xl sm:px-4 sm:py-3">
-                    <p className="text-sm font-medium text-success">{success}</p>
-                  </div>
-                )}
-
-                <button
+                <Button
                   type="submit"
-                  disabled={submitting}
-                  className="auth-submit relative mt-0.5 w-full cursor-pointer overflow-hidden rounded-xl bg-accent py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:mt-1 sm:rounded-2xl sm:py-3.5 sm:text-base"
+                  variant="auth"
+                  className="mt-0.5 sm:mt-1"
+                  loading={submitting}
+                  loadingText="Signing in…"
                 >
-                  <span className="relative z-10">
-                    {submitting ? "Signing in…" : "Sign in"}
-                  </span>
-                </button>
+                  Sign in
+                </Button>
               </form>
 
-              <p className="auth-fade-4 mt-5 text-center text-sm text-muted sm:mt-7 md:mt-8">
+              <p className="auth-fade-4 mt-5 text-center text-xs text-muted sm:mt-7 sm:text-sm md:mt-8">
                 Don&apos;t have an account?{" "}
                 <NavLink
                   to="/register"

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { FiLogOut, FiUser, FiMenu, FiX } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
+import Button from "./Button";
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -146,20 +147,22 @@ const Navbar = () => {
               You will be logged out of your DevHunt account.
             </p>
             <div className="mt-6 flex gap-3">
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                className="flex-1"
                 onClick={ConfirmLogOut}
-                className="flex-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-accent-hover cursor-pointer"
               >
                 Logout
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="secondary"
+                className="flex-1"
                 onClick={() => setShowConfirmPanel(false)}
-                className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-200 hover:text-ink cursor-pointer"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         </div>

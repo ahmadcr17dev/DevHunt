@@ -73,7 +73,7 @@ input::-moz-selection {
 }
 
 .auth-panel-body {
-  padding: 1.15rem 1.15rem 1.25rem;
+  padding: 1.35rem 1.35rem 1.45rem;
 }
 
 @media (min-width: 640px) {
@@ -168,18 +168,6 @@ input::-moz-selection {
   animation: auth-panel-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.auth-panel-accent {
-  height: 4px;
-  flex-shrink: 0;
-  background: linear-gradient(90deg, #059669 0%, #34d399 55%, #a7f3d0 100%);
-}
-
-@media (min-width: 640px) {
-  .auth-panel-accent {
-    height: 5px;
-  }
-}
-
 .auth-fade-1 {
   animation: auth-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -209,16 +197,45 @@ input::-moz-selection {
 }
 
 .auth-submit {
-  box-shadow: 0 12px 28px rgba(5, 150, 105, 0.28);
+  box-shadow: 0 8px 18px rgba(5, 150, 105, 0.22);
 }
 
 .auth-submit:hover:not(:disabled) {
-  box-shadow: 0 16px 36px rgba(5, 150, 105, 0.4);
-  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.3);
 }
 
 .auth-alert {
   animation: auth-fade-up 0.35s ease-out both;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 0.28s ease-out both;
+}
+
+.toast-progress-bar {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -232,7 +249,9 @@ input::-moz-selection {
   .auth-chip,
   .auth-chip-delay,
   .auth-pulse-dot,
-  .auth-alert {
+  .auth-alert,
+  .toast-enter,
+  .toast-progress-bar {
     animation: none !important;
   }
 }

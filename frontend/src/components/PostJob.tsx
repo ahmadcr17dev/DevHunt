@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import worldCurrencies from "world-currencies";
 import { API } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/useToast";
+import Button from "./Button";
 
 interface JobFormData {
     jobTitle: string;
@@ -68,10 +70,9 @@ const MIN_EXPIRE_DATE = (() => {
 const PostJob = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const toast = useToast();
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<FieldError[]>([]);
-    const [globalError, setGlobalError] = useState("");
-    const [success, setSuccess] = useState<string | null>(null);
     const [formData, setFormData] = useState<JobFormData>(EMPTY_FORM);
 
     const currencyOptions = useMemo(() => {
@@ -100,18 +101,15 @@ const PostJob = () => {
         const { name, value } = e.target;
         setFormData((prev) => ({ ...prev, [name]: value }));
         setErrors((prev) => prev.filter((err) => err.field !== name));
-        setGlobalError("");
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         setErrors([]);
-        setGlobalError("");
-        setSuccess(null);
 
         if (user && user.role !== "employer") {
-            setGlobalError(
+            toast.warning(
                 "Only employer accounts can post jobs. Complete your profile as an employer first."
             );
             setLoading(false);
@@ -164,6 +162,7 @@ const PostJob = () => {
 
         if (localErrors.length) {
             setErrors(localErrors);
+            toast.warning("Please fix the highlighted fields and try again.");
             setLoading(false);
             return;
         }
@@ -192,7 +191,7 @@ const PostJob = () => {
                 { withCredentials: true }
             );
 
-            setSuccess(
+            toast.success(
                 response.data.message || "Job created successfully. Redirecting…"
             );
             setFormData(EMPTY_FORM);
@@ -206,24 +205,25 @@ const PostJob = () => {
                     | undefined;
                 if (data?.errors?.length) {
                     setErrors(data.errors);
+                    toast.warning("Please fix the highlighted fields and try again.");
                 } else {
                     const status = err.response?.status;
                     if (status === 401) {
-                        setGlobalError("Please log in again to post a job.");
+                        toast.error("Please log in again to post a job.");
                     } else if (status === 403) {
-                        setGlobalError(
+                        toast.error(
                             data?.message ||
                                 "Access denied. Employers only — set your role to employer in profile."
                         );
                     } else {
-                        setGlobalError(
+                        toast.error(
                             data?.message ||
                                 "Something went wrong. Please try again."
                         );
                     }
                 }
             } else {
-                setGlobalError("Something went wrong. Please try again.");
+                toast.error("Something went wrong. Please try again.");
             }
         } finally {
             setLoading(false);
@@ -242,18 +242,6 @@ const PostJob = () => {
                         Publish a listing that job seekers can find on DevHunt.
                     </p>
                 </div>
-
-                {globalError && (
-                    <div className="mb-6 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-warning">
-                        {globalError}
-                    </div>
-                )}
-
-                {success && (
-                    <div className="mb-6 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm font-medium text-success">
-                        {success}
-                    </div>
-                )}
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <Section title="Basic Information">
@@ -533,20 +521,24 @@ const PostJob = () => {
                     </Section>
 
                     <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                        <button
+                        <Button
                             type="submit"
-                            disabled={loading}
-                            className="inline-flex flex-1 items-center justify-center rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                            variant="primary"
+                            size="lg"
+                            className="flex-1"
+                            loading={loading}
+                            loadingText="Posting…"
                         >
-                            {loading ? "Posting…" : "Post job"}
-                        </button>
-                        <button
+                            Post job
+                        </Button>
+                        <Button
                             type="button"
+                            variant="secondary"
+                            size="lg"
                             onClick={() => navigate("/employer")}
-                            className="inline-flex items-center justify-center rounded-lg border border-border bg-surface px-6 py-3 text-sm font-semibold text-muted transition-colors hover:text-ink cursor-pointer"
                         >
                             Cancel
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </div>

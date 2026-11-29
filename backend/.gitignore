@@ -27,3 +27,5 @@ Thumbs.db
 
 # Optional: coverage reports (if using testing)
 coverage/
+
+init

@@ -5,145 +5,140 @@ import Jwt from "jsonwebtoken";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { authCookieOptions, clearAuthCookieOptions } from "../utils/cookieOptions";
 
+const GENERIC_LOGIN_ERROR = "Invalid username or password";
+
 const register = async (req: Request, res: Response) => {
     try {
-        const { username, email, password } = req.body;
+        const { username, email, password, confirmPassword } = req.body;
 
-        // check all fields are filled
         if (!username || !email || !password) {
             return res.status(400).json({ success: false, message: "All fields are required" });
         }
 
-        // check username length
+        if (confirmPassword !== undefined && password !== confirmPassword) {
+            return res.status(400).json({ success: false, message: "Passwords do not match" });
+        }
+
         if (username.length < 7) {
-            return res.status(400).json({ success: false, message: "username must be greater than 6" });
+            return res.status(400).json({
+                success: false,
+                message: "Username must be at least 7 characters",
+            });
         }
 
-        // check password length
         if (password.length < 8) {
-            return res.status(400).json({ success: false, message: "password must be greater than 7" });
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters",
+            });
         }
 
-        // check username already existed
+        const normalizedEmail = String(email).trim().toLowerCase();
+
         const UsernameExists = await UserModel.findOne({ username });
         if (UsernameExists) {
-            return res.status(400).json({ success: false, message: "Username already existed" });
+            return res.status(400).json({ success: false, message: "Username already exists" });
         }
 
-        // check user already registered
-        const EmailExists = await UserModel.findOne({ email });
+        const EmailExists = await UserModel.findOne({ email: normalizedEmail });
         if (EmailExists) {
-            return res.status(400).json({ success: false, message: "Email already existed" });
+            return res.status(400).json({ success: false, message: "Email already exists" });
         }
 
-        // Hash password 
         const HashPassword = await bcrypt.hash(password, 10);
 
-        // store user
         const user = await UserModel.create({
             username,
-            email,
-            password: HashPassword
+            email: normalizedEmail,
+            password: HashPassword,
         });
 
-        // send response on sign up
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
-            message: "Registration Successfull",
+            message: "Registration successful. You can sign in now.",
             user: {
                 id: user._id,
                 username: user.username,
                 email: user.email,
                 role: user.role,
-                isProfileCompleted: user.isProfileCompleted
-            }
-        })
-
+                isProfileCompleted: user.isProfileCompleted,
+            },
+        });
     } catch (error) {
         console.log("Error", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
-}
+};
 
 const login = async (req: Request, res: Response) => {
     try {
         const { username, password } = req.body;
 
-        // all fields are required
         if (!username || !password) {
             return res.status(400).json({ success: false, message: "All fields are required" });
         }
 
-        // check username length
         if (username.length < 7) {
-            return res.status(400).json({ success: false, message: "username must be greater than 6" });
+            return res.status(400).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
-        // check username is registered
         const user = await UserModel.findOne({ username });
         if (!user) {
-            return res.status(400).json({ success: false, message: "Username not registered" });
+            return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
-        // compare password
         const MatchPassword = await bcrypt.compare(password, user.password);
         if (!MatchPassword) {
-            return res.status(400).json({ success: false, message: "Password not matched" });
+            return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
-        // create token
         const token = Jwt.sign(
             {
                 id: user._id,
-                role: user.role
+                role: user.role,
             },
-            process.env.JWT_TOKEN!, { expiresIn: "7d" }
-        )
+            process.env.JWT_TOKEN!,
+            { expiresIn: "7d" }
+        );
 
-        // send and store cookie
+        // Cookie-only auth — do not return the JWT in the response body
         res.cookie("token", token, authCookieOptions);
 
-        // send response on login
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
-            message: "Login Successfull",
-            token,
+            message: "Login successful",
             user: {
                 _id: user._id,
                 username: user.username,
                 email: user.email,
                 role: user.role,
-                isProfileCompleted: user.isProfileCompleted
-            }
-        })
-
+                isProfileCompleted: user.isProfileCompleted,
+            },
+        });
     } catch (error) {
         console.log("Error", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
-}
+};
 
 const logout = async (req: Request, res: Response) => {
     try {
         res.clearCookie("token", clearAuthCookieOptions);
-        res.status(200).json({ success: true, message: "LogOut Successfull" });
+        return res.status(200).json({ success: true, message: "Logout successful" });
     } catch (error) {
         console.log("Error", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
-}
+};
 
 const ProfileCompleted = async (req: AuthRequest, res: Response) => {
     try {
-        // Destructure the form data
         const { username, fullname, phone, gender, role, location, domain, bio } = req.body;
 
-        // ✅ Use req.user._id from cookie (Protect middleware must run before this)
         if (!req.user?._id) {
             return res.status(401).json({ success: false, message: "Unauthorized" });
         }
 
-        // Update the logged-in user's profile
         const user = await UserModel.findByIdAndUpdate(
             req.user._id,
             {
@@ -155,7 +150,7 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
                 location,
                 domain,
                 bio,
-                isProfileCompleted: true, // mark profile as completed
+                isProfileCompleted: true,
             },
             { new: true }
         );
@@ -167,7 +162,7 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
         return res.status(200).json({
             success: true,
             message: "Profile Completed Successfully",
-            user, // return updated user
+            user,
         });
     } catch (error) {
         console.error("ProfileCompleted Error:", error);
@@ -177,7 +172,6 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
 
 const profileData = async (req: AuthRequest, res: Response) => {
     try {
-        // ✅ Get user ID from the cookie middleware
         if (!req.user?._id) {
             return res.status(401).json({ success: false, message: "Unauthorized" });
         }
@@ -198,4 +192,10 @@ const profileData = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export { register, login, logout, ProfileCompleted, profileData };
+export {
+    register,
+    login,
+    logout,
+    ProfileCompleted,
+    profileData,
+};
