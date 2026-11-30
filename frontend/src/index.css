@@ -33,6 +33,13 @@
 
 html {
   overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -208,14 +215,107 @@ input::-moz-selection {
   animation: auth-fade-up 0.35s ease-out both;
 }
 
-@keyframes toast-enter {
+/* Profile completion */
+.profile-page {
+  scroll-behavior: smooth;
+}
+
+@keyframes profile-step-forward {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@keyframes profile-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes profile-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.profile-step-forward {
+  animation: profile-step-forward 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-step-back {
+  animation: profile-step-back 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-fade-1 {
+  animation: profile-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.profile-fade-2 {
+  animation: profile-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.profile-fade-3 {
+  animation: profile-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.profile-progress-line,
+.profile-progress-fill {
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-step-tab {
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease,
+    transform 0.25s ease;
+}
+
+.profile-step-tab:hover {
+  transform: translateY(-1px);
+}
+
+.profile-avatar {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-preview-text {
+  transition: color 0.25s ease, opacity 0.25s ease;
+}
+
+.profile-phone .flag-dropdown.open,
+.profile-phone .selected-flag:hover,
+.profile-phone .selected-flag:focus,
+.profile-phone .selected-flag.open {
+  background: transparent !important;
+}
+
+.profile-phone .form-control:focus {
+  box-shadow: none !important;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
   }
 }
 
@@ -250,9 +350,26 @@ input::-moz-selection {
   .auth-chip-delay,
   .auth-pulse-dot,
   .auth-alert,
+  .profile-step-forward,
+  .profile-step-back,
+  .profile-fade-1,
+  .profile-fade-2,
+  .profile-fade-3,
   .toast-enter,
   .toast-progress-bar {
     animation: none !important;
+  }
+
+  .profile-page {
+    scroll-behavior: auto;
+  }
+
+  .profile-progress-line,
+  .profile-progress-fill,
+  .profile-step-tab,
+  .profile-avatar,
+  .profile-preview-text {
+    transition: none !important;
   }
 }
 
