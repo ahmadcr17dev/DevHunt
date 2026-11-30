@@ -15,6 +15,15 @@ interface User {
   location: string;
   domain: string;
   bio: string;
+  jobTitle?: string;
+  experienceYears?: string;
+  skills?: string;
+  education?: string;
+  workPreference?: "Remote" | "Onsite" | "Hybrid" | "Any";
+  availability?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  companyName?: string;
   savedJobs?: string[];
 }
 

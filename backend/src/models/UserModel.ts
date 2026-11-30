@@ -1,17 +1,26 @@
 import mongoose, { Document, Schema } from "mongoose";
 
 interface IUser extends Document {
-    username: string,
-    email: string,
-    password: string,
-    role: "jobseeker" | "employer" | "both",
-    fullname: string,
-    phone: string,
-    gender: "male" | "female" | "custom",
-    location: string,
-    bio: string,
-    domain: string,
-    isProfileCompleted: boolean
+    username: string;
+    email: string;
+    password: string;
+    role: "jobseeker" | "employer";
+    fullname: string;
+    phone: string;
+    gender: "male" | "female" | "custom";
+    location: string;
+    bio: string;
+    domain: string;
+    jobTitle: string;
+    experienceYears: string;
+    skills: string;
+    education: string;
+    workPreference: "Remote" | "Onsite" | "Hybrid" | "Any";
+    availability: string;
+    linkedinUrl: string;
+    portfolioUrl: string;
+    companyName: string;
+    isProfileCompleted: boolean;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -22,28 +31,28 @@ const UserSchema = new Schema<IUser>(
             unique: true,
             maxlength: 15,
             minlength: 7,
-            trim: true
+            trim: true,
         },
         email: {
             type: String,
             required: true,
             unique: true,
-            trim: true
+            trim: true,
         },
         password: {
             type: String,
             required: true,
             minlength: 8,
-            trim: true
+            trim: true,
         },
         role: {
             type: String,
             enum: ["jobseeker", "employer"],
-            default: "jobseeker"
+            default: "jobseeker",
         },
         fullname: {
             type: String,
-            trim: true
+            trim: true,
         },
         gender: {
             type: String,
@@ -59,19 +68,56 @@ const UserSchema = new Schema<IUser>(
         bio: {
             type: String,
             minlength: 100,
-            maxlength: 1500
+            maxlength: 1500,
         },
         domain: {
             type: String,
         },
+        jobTitle: {
+            type: String,
+            trim: true,
+        },
+        experienceYears: {
+            type: String,
+            trim: true,
+        },
+        skills: {
+            type: String,
+            trim: true,
+        },
+        education: {
+            type: String,
+            trim: true,
+        },
+        workPreference: {
+            type: String,
+            enum: ["Remote", "Onsite", "Hybrid", "Any"],
+            default: "Any",
+        },
+        availability: {
+            type: String,
+            trim: true,
+        },
+        linkedinUrl: {
+            type: String,
+            trim: true,
+        },
+        portfolioUrl: {
+            type: String,
+            trim: true,
+        },
+        companyName: {
+            type: String,
+            trim: true,
+        },
         isProfileCompleted: {
             type: Boolean,
-            default: false
-        }
+            default: false,
+        },
     },
     {
-        timestamps: true
+        timestamps: true,
     }
-)
+);
 
 export default mongoose.model<IUser>("User", UserSchema);

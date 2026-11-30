@@ -133,10 +133,49 @@ const logout = async (req: Request, res: Response) => {
 
 const ProfileCompleted = async (req: AuthRequest, res: Response) => {
     try {
-        const { username, fullname, phone, gender, role, location, domain, bio } = req.body;
+        const {
+            username,
+            fullname,
+            phone,
+            gender,
+            role,
+            location,
+            domain,
+            bio,
+            jobTitle,
+            experienceYears,
+            skills,
+            education,
+            workPreference,
+            availability,
+            linkedinUrl,
+            portfolioUrl,
+            companyName,
+        } = req.body;
 
         if (!req.user?._id) {
             return res.status(401).json({ success: false, message: "Unauthorized" });
+        }
+
+        if (!fullname || !phone || !location || !domain || !bio || !role || !jobTitle || !skills) {
+            return res.status(400).json({
+                success: false,
+                message: "Please fill all required profile fields",
+            });
+        }
+
+        if (typeof bio === "string" && bio.trim().length < 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Bio must be at least 100 characters",
+            });
+        }
+
+        if (role === "employer" && !String(companyName || "").trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Company name is required for employer profiles",
+            });
         }
 
         const user = await UserModel.findByIdAndUpdate(
@@ -150,10 +189,19 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
                 location,
                 domain,
                 bio,
+                jobTitle,
+                experienceYears,
+                skills,
+                education,
+                workPreference,
+                availability,
+                linkedinUrl,
+                portfolioUrl,
+                companyName,
                 isProfileCompleted: true,
             },
             { new: true }
-        );
+        ).select("-password");
 
         if (!user) {
             return res.status(404).json({ success: false, message: "User not found" });
@@ -161,7 +209,7 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
 
         return res.status(200).json({
             success: true,
-            message: "Profile Completed Successfully",
+            message: "Profile completed successfully",
             user,
         });
     } catch (error) {
