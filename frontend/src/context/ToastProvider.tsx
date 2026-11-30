@@ -15,30 +15,50 @@ type ToastItem = {
 
 const toastStyles: Record<
   ToastType,
-  { wrap: string; icon: string; bar: string; Icon: typeof FiCheck }
+  {
+    wrap: string;
+    iconWrap: string;
+    text: string;
+    close: string;
+    track: string;
+    bar: string;
+    Icon: typeof FiCheck;
+  }
 > = {
   success: {
-    wrap: "border-success/25 bg-surface text-ink",
-    icon: "bg-success/15 text-success",
-    bar: "bg-success",
+    wrap: "border border-emerald-200/80 bg-emerald-100 shadow-[0_10px_30px_rgba(16,185,129,0.22)]",
+    iconWrap: "bg-emerald-500 text-white",
+    text: "text-emerald-950",
+    close: "text-emerald-800/70 hover:text-emerald-950",
+    track: "bg-emerald-200/80",
+    bar: "bg-emerald-600",
     Icon: FiCheck,
   },
   error: {
-    wrap: "border-warning/30 bg-surface text-ink",
-    icon: "bg-warning/15 text-warning",
-    bar: "bg-warning",
+    wrap: "border border-red-200/80 bg-red-100 shadow-[0_10px_30px_rgba(239,68,68,0.22)]",
+    iconWrap: "bg-red-500 text-white",
+    text: "text-red-950",
+    close: "text-red-800/70 hover:text-red-950",
+    track: "bg-red-200/80",
+    bar: "bg-red-600",
     Icon: FiX,
   },
   warning: {
-    wrap: "border-amber-400/35 bg-surface text-ink",
-    icon: "bg-amber-400/15 text-amber-600",
-    bar: "bg-amber-500",
+    wrap: "border border-amber-200/80 bg-amber-100 shadow-[0_10px_30px_rgba(245,158,11,0.22)]",
+    iconWrap: "bg-amber-500 text-white",
+    text: "text-amber-950",
+    close: "text-amber-800/70 hover:text-amber-950",
+    track: "bg-amber-200/80",
+    bar: "bg-amber-600",
     Icon: FiAlertTriangle,
   },
   info: {
-    wrap: "border-accent/25 bg-surface text-ink",
-    icon: "bg-accent-soft text-accent",
-    bar: "bg-accent",
+    wrap: "border border-sky-200/80 bg-sky-100 shadow-[0_10px_30px_rgba(14,165,233,0.22)]",
+    iconWrap: "bg-sky-500 text-white",
+    text: "text-sky-950",
+    close: "text-sky-800/70 hover:text-sky-950",
+    track: "bg-sky-200/80",
+    bar: "bg-sky-600",
     Icon: FiInfo,
   },
 };
@@ -57,7 +77,6 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setToasts((prev) => [...prev.slice(-4), { id, type, message: trimmed }]);
-
       window.setTimeout(() => removeToast(id), TOAST_DURATION_MS);
     },
     [removeToast]
@@ -78,7 +97,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       {children}
 
       <div
-        className="pointer-events-none fixed top-4 right-4 z-[100] flex w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2"
+        className="pointer-events-none fixed top-4 right-4 z-100 flex w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2.5"
         aria-live="polite"
         aria-relevant="additions"
       >
@@ -89,31 +108,33 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           return (
             <div
               key={toast.id}
-              className={`toast-enter pointer-events-auto relative w-full overflow-hidden border shadow-lg ${style.wrap}`}
+              className={`toast-enter pointer-events-auto relative w-full overflow-hidden ${style.wrap}`}
               role="status"
             >
-              <div className="flex items-start gap-3 px-3.5 py-3">
+              <div className="flex items-start gap-3 px-3.5 py-3.5">
                 <span
-                  className={`mt-0.5 inline-flex size-6 shrink-0 items-center justify-center ${style.icon}`}
+                  className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center shadow-sm ${style.iconWrap}`}
                 >
-                  <Icon size={13} strokeWidth={2.5} />
+                  <Icon size={14} strokeWidth={2.6} />
                 </span>
 
-                <p className="flex-1 pt-0.5 text-xs leading-relaxed font-medium sm:text-[0.8125rem]">
+                <p
+                  className={`flex-1 pt-0.5 text-xs leading-relaxed font-semibold sm:text-[0.8125rem] ${style.text}`}
+                >
                   {toast.message}
                 </p>
 
                 <button
                   type="button"
                   onClick={() => removeToast(toast.id)}
-                  className="shrink-0 cursor-pointer p-0.5 text-muted transition-colors hover:text-ink"
+                  className={`shrink-0 cursor-pointer p-0.5 transition-colors ${style.close}`}
                   aria-label="Dismiss notification"
                 >
                   <FiX size={14} />
                 </button>
               </div>
 
-              <div className="h-0.5 w-full bg-border/40">
+              <div className={`h-1 w-full ${style.track}`}>
                 <div
                   className={`toast-progress-bar h-full origin-left ${style.bar}`}
                   style={{ animationDuration: `${TOAST_DURATION_MS}ms` }}
