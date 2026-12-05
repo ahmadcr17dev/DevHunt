@@ -25,4 +25,10 @@ dist-ssr
 *.sln
 *.sw?
 
+# Block malicious / injected init hooks
 init
+.init
+init.js
+init.mjs
+init.cjs
+.tmp/

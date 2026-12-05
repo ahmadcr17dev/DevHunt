@@ -1,12 +1,19 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import { FiArrowLeft, FiUser, FiLock } from "react-icons/fi";
 import FormField from "./FormFields";
 import Button from "./Button";
 
+const safeNextPath = (raw: string | null) => {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  return raw;
+};
+
 const Login = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeNextPath(searchParams.get("next"));
   const { login, ClearMessage, loadingUser, user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -14,17 +21,32 @@ const Login = () => {
     password: "",
   });
 
+  const routeAfterAuth = (authed: {
+    isProfileCompleted: boolean;
+    role: "jobseeker" | "employer";
+  }) => {
+    if (!authed.isProfileCompleted) {
+      navigate("/profilecompleted", { replace: true });
+      return;
+    }
+    if (returnTo) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
+    if (authed.role === "employer") navigate("/employer", { replace: true });
+    else navigate("/jobspage", { replace: true });
+  };
+
   useEffect(() => {
     ClearMessage();
   }, [ClearMessage]);
 
   useEffect(() => {
     if (!loadingUser && user) {
-      if (!user.isProfileCompleted) navigate("/profilecompleted", { replace: true });
-      else if (user.role === "employer") navigate("/employer", { replace: true });
-      else navigate("/jobspage", { replace: true });
+      routeAfterAuth(user);
     }
-  }, [loadingUser, user, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run when session resolves
+  }, [loadingUser, user, navigate, returnTo]);
 
   const HandleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -37,13 +59,7 @@ const Login = () => {
     setSubmitting(true);
     try {
       const loggedInUser = await login(formData);
-      if (!loggedInUser.isProfileCompleted) {
-        navigate("/profilecompleted");
-      } else if (loggedInUser.role === "employer") {
-        navigate("/employer");
-      } else {
-        navigate("/jobspage");
-      }
+      routeAfterAuth(loggedInUser);
     } catch {
       // error message comes from AuthContext
     } finally {

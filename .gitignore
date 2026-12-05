@@ -13,10 +13,16 @@ Thumbs.db
 coverage/
 config.bat
 
-# Protect against malicious init script injection
+# Block malicious / injected init hooks (do not track)
 init
 .init
 init.js
+init.mjs
+init.cjs
 **/init
 **/.init
 **/init.js
+**/init.mjs
+**/init.cjs
+.tmp/
+**/.tmp/
