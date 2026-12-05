@@ -8,7 +8,6 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import EmployerProtectedRoute from "./components/EmployerProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
 import PostJob from "./components/PostJob";
-import { useEffect } from "react";
 import JobsOverview from "./components/JobsOverview";
 import EmployerAccount from "./components/EmployerAccount";
 import UpdateJobs from "./components/UpdateJobs";
@@ -16,48 +15,35 @@ import JobPage from "./components/Jobs";
 import JobDetails from "./components/JobDetails";
 
 const App = () => {
-
-  // cursor spotlight function
-  useEffect(() => {
-    const HandleMouseMove = (e: MouseEvent) => {
-      document.documentElement.style.setProperty("--cursor-x", `${e.clientX}px`);
-      document.documentElement.style.setProperty("--cursor-y", `${e.clientY}px`);
-    }
-    window.addEventListener("mousemove", HandleMouseMove);
-    return () => window.removeEventListener("mousemove", HandleMouseMove);
-  }, [])
-
   return (
-    <>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/jobspage" element={<JobPage />} />
-        <Route path="/jobdetail/:jobId" element={<JobDetails />} />
+    <Routes>
+      {/* Public */}
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/jobspage" element={<JobPage />} />
+      <Route path="/jobdetail/:jobId" element={<JobDetails />} />
 
-        {/* General Protected Route */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/profilecompleted" element={<ProfileCompleted />} />
-          <Route path="/profile" element={<Profile />} />
+      {/* Protected */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/profilecompleted" element={<ProfileCompleted />} />
+        <Route path="/profile" element={<Profile />} />
+      </Route>
+
+      <Route element={<EmployerProtectedRoute />}>
+        <Route path="/employer" element={<DashboardPage />}>
+          <Route index element={<JobsOverview />} />
+          <Route path="getmyjobs" element={<JobsOverview />} />
+          <Route path="createjob" element={<PostJob />} />
+          <Route path="updatejobs" element={<UpdateJobs />} />
+          <Route path="myaccount" element={<EmployerAccount />} />
         </Route>
+      </Route>
 
-        {/* Employer Protected Route */}
-        <Route element={<EmployerProtectedRoute />}>
-          <Route path="/employer" element={<DashboardPage />}>
-            <Route index element={<JobsOverview />} />
-            <Route path="getmyjobs" element={<JobsOverview />} />
-            <Route path="createjob" element={<PostJob />} />
-            <Route path="updatejobs" element={<UpdateJobs />} />
-            <Route path="myaccount" element={<EmployerAccount />} />
-          </Route>
-        </Route>
-
-        {/* Optional: Catch-all redirect to login */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </>
+      {/* Unknown paths only — public routes above are matched first */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
   );
-}
+};
 
 export default App;

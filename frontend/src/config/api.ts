@@ -13,4 +13,9 @@ export const API = {
     getMyJobs: (env.VITE_GET_MY_JOBS as string) || "/api/job/getmyjobs",
     deleteJob: (env.VITE_DELETE_JOB as string) || "/api/job/deletejob",
     updateJobPath: (env.VITE_UPDATE_JOB as string) || "/employer/updatejobs",
+    applyToJob: (env.VITE_APPLY_TO_JOB as string) || "/api/application/apply",
+    myApplications:
+        (env.VITE_MY_APPLICATIONS as string) || "/api/application/my",
+    jobApplicants:
+        (env.VITE_JOB_APPLICANTS as string) || "/api/application/job",
 };

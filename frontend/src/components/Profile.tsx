@@ -1,224 +1,423 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, useNavigate, Navigate } from "react-router-dom";
-import { CiEdit } from "react-icons/ci";
-import { AiOutlineLogout } from "react-icons/ai";
-import { FiLogOut } from "react-icons/fi";
-import { useAuth } from "../context/AuthContext";
-import Loader from "./Loader";
+import {
+  FiBriefcase,
+  FiEdit2,
+  FiExternalLink,
+  FiGlobe,
+  FiLinkedin,
+  FiLogOut,
+  FiMail,
+  FiMapPin,
+  FiPhone,
+  FiUser,
+} from "react-icons/fi";
 import axios from "axios";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/useToast";
 import { API } from "../config/api";
+import Navbar from "./Navbar";
+import Loader from "./Loader";
+import Button from "./Button";
+
+type ProfileUser = {
+  _id: string;
+  username: string;
+  fullname: string;
+  email: string;
+  isProfileCompleted: boolean;
+  role: "jobseeker" | "employer";
+  phone: string;
+  gender: "male" | "female" | "custom";
+  location: string;
+  domain: string;
+  bio: string;
+  jobTitle?: string;
+  experienceYears?: string;
+  skills?: string;
+  education?: string;
+  workPreference?: "Remote" | "Onsite" | "Hybrid" | "Any";
+  availability?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  companyName?: string;
+};
+
+const Field = ({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  icon?: typeof FiUser;
+}) => (
+  <div className="border-b border-border/60 py-3.5">
+    <div className="flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+      {Icon && <Icon size={11} aria-hidden="true" />}
+      {label}
+    </div>
+    <p className="mt-1.5 text-xs font-medium text-ink sm:text-[0.8125rem]">{value}</p>
+  </div>
+);
 
 const Profile = () => {
-    const { user: contextUser, logout } = useAuth();
-    const navigate = useNavigate();
-    const [user, setUser] = useState(contextUser);
-    const [showConfirmPanel, setShowConfirmPanel] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+  const { user: contextUser, logout } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [user, setUser] = useState<ProfileUser | null>(contextUser);
+  const [showConfirmPanel, setShowConfirmPanel] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setLoading(false);
-        }, 2500)
-        return () => clearTimeout(timer);
-    }, [])
-
-    if (!contextUser) return <Navigate to="/login" replace />;
-
-    useEffect(() => {
-        const fetchProfile = async () => {
-            try {
-                const response = await axios.get(
-                    `${API.profile}?userId=${contextUser._id}`,
-                    {
-                        withCredentials: true
-                    }
-                );
-                setUser(response.data.user);
-            } catch (err) {
-                setError("Something went wrong");
-            }
-        };
-        fetchProfile();
-    }, [contextUser]);
-
-    const confirmLogout = () => {
-        logout();
-        setShowConfirmPanel(false);
-        navigate("/login", { replace: true });
-    };
-
-    const cancelLogout = () => setShowConfirmPanel(false);
-
-    if (error) {
-        return (
-            <div className="min-h-screen flex items-center justify-center text-red-400 text-xl font-semibold bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
-                {error}
-            </div>
-        );
+  useEffect(() => {
+    if (!contextUser) {
+      setLoading(false);
+      return;
     }
 
-    if (!user) return <Loader />;
+    let cancelled = false;
 
+    const fetchProfile = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await axios.get(`${API.profile}?userId=${contextUser._id}`, {
+          withCredentials: true,
+        });
+        if (!cancelled) setUser(response.data.user);
+      } catch {
+        if (!cancelled) {
+          setError("Could not load your profile");
+          toast.error("Could not load your profile");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    fetchProfile();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch once per signed-in user
+  }, [contextUser?._id]);
+
+  const initials = useMemo(() => {
+    if (!user) return "DH";
+    const parts = (user.fullname || "").trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return user.username.slice(0, 2).toUpperCase();
+  }, [user]);
+
+  const skillList = useMemo(
+    () =>
+      (user?.skills || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [user?.skills]
+  );
+
+  if (!contextUser) return <Navigate to="/login" replace />;
+
+  const confirmLogout = async () => {
+    await logout();
+    setShowConfirmPanel(false);
+    navigate("/login", { replace: true });
+  };
+
+  if (loading && !user) return <Loader />;
+
+  if (error && !user) {
     return (
-        <>
-            {loading && <Loader />}
-
-            {/* Background with gradient */}
-            <div className="min-h-screen bg-linear-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-8 md:px-8 flex items-center justify-center">
-
-                {/* Decorative background elements */}
-                <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                    <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"></div>
-                    <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
-                </div>
-
-                <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 relative z-10 w-full">
-
-                    {/* LEFT COLUMN - Profile Card */}
-                    <div className="bg-slate-800/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6 md:p-8 shadow-2xl shadow-slate-900/50 hover:shadow-slate-900/70 transition-all duration-300">
-                        <div className="flex flex-col items-center text-center">
-
-                            {/* Avatar */}
-                            <div className="w-28 h-28 rounded-full bg-linear-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-4xl font-bold shadow-lg shadow-blue-500/30 hover:scale-105 transition-transform duration-300 border-4 border-slate-700/50">
-                                {user.username.charAt(0).toUpperCase()}
-                            </div>
-
-                            <h2 className="mt-5 text-xl font-bold text-white">
-                                {user.fullname || "No name added"}
-                            </h2>
-
-                            <p className="text-sm text-slate-400">@ {user.username}</p>
-
-                            {/* Status */}
-                            <div className={`mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold shadow-lg
-                                ${user.isProfileCompleted
-                                    ? "bg-linear-to-r from-green-500 to-emerald-500 shadow-green-500/30"
-                                    : "bg-linear-to-r from-yellow-500 to-amber-500 shadow-yellow-500/30"
-                                } text-white`}>
-                                <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
-                                {user.isProfileCompleted ? "Profile Completed" : "Profile Incomplete"}
-                            </div>
-                        </div>
-
-                        <div className="my-6 border-t border-slate-700/50" />
-
-                        {/* Meta */}
-                        <div className="space-y-4 text-sm">
-                            <div className="flex justify-between items-center p-4 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200">
-                                <span className="text-slate-400">Role</span>
-                                <span className="font-semibold text-white capitalize">{user.role}</span>
-                            </div>
-
-                            <div className="flex justify-between items-center p-4 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200">
-                                <span className="text-slate-400">Gender</span>
-                                <span className="font-semibold text-white capitalize">{user.gender || "—"}</span>
-                            </div>
-
-                            <div className="flex justify-between items-center p-4 rounded-xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200">
-                                <span className="text-slate-400">Domain</span>
-                                <span className="font-semibold text-white">{user.domain || "—"}</span>
-                            </div>
-
-                            <div>
-                                <NavLink
-                                    to="/profilecompleted"
-                                    className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-xl bg-linear-to-r from-indigo-600 to-purple-600 text-white font-semibold text-sm hover:from-indigo-700 hover:to-purple-700 shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-0.5 transition-all duration-300 border border-slate-700/50"
-                                >
-                                    <CiEdit className="w-5 h-5" />
-                                    Edit Profile
-                                </NavLink>
-                            </div>
-
-                            <div>
-                                <button
-                                    onClick={() => setShowConfirmPanel(true)}
-                                    className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-xl bg-linear-to-r from-red-600 to-rose-600 text-white font-semibold text-sm hover:from-red-700 hover:to-rose-700 shadow-lg shadow-red-500/30 hover:shadow-red-500/50 hover:-translate-y-0.5 transition-all duration-300 border border-slate-700/50"
-                                >
-                                    <AiOutlineLogout className="w-5 h-5" />
-                                    LogOut
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* RIGHT COLUMN - Profile Info */}
-                    <div className="lg:col-span-2 bg-slate-800/30 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-6 md:p-8 shadow-2xl shadow-slate-900/50 hover:shadow-slate-900/70 transition-all duration-300">
-                        <h3 className="text-2xl font-bold text-white mb-8 flex items-center gap-3">
-                            <span className="w-2 h-8 bg-linear-to-b from-blue-500 to-indigo-500 rounded-full"></span>
-                            Profile Information
-                        </h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-                            <div className="p-6 rounded-2xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200 group hover:-translate-y-1">
-                                <p className="text-slate-400 mb-2 text-xs uppercase tracking-wide font-semibold">Email</p>
-                                <p className="font-bold text-white break-all group-hover:text-blue-400 transition-colors">{user.email}</p>
-                            </div>
-
-                            <div className="p-6 rounded-2xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200 group hover:-translate-y-1">
-                                <p className="text-slate-400 mb-2 text-xs uppercase tracking-wide font-semibold">Phone</p>
-                                <p className="font-bold text-white">{user.phone ? "+" + user.phone : "Not provided"}</p>
-                            </div>
-
-                            <div className="p-6 rounded-2xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200 group hover:-translate-y-1">
-                                <p className="text-slate-400 mb-2 text-xs uppercase tracking-wide font-semibold">Location</p>
-                                <p className="font-bold text-white">{user.location || "Not provided"}</p>
-                            </div>
-
-                            <div className="p-6 rounded-2xl bg-slate-700/30 hover:bg-slate-700/50 backdrop-blur-sm border border-slate-600/50 transition-all duration-200 group hover:-translate-y-1">
-                                <p className="text-slate-400 mb-2 text-xs uppercase tracking-wide font-semibold">Domain</p>
-                                <p className="font-bold text-white">{user.domain || "Not selected"}</p>
-                            </div>
-                        </div>
-
-                        <div className="mt-10 pt-8 border-t border-slate-700/50">
-                            <p className="text-slate-400 text-sm mb-4 uppercase tracking-wide font-semibold">Bio</p>
-                            <p className="text-slate-200 leading-relaxed wrap-break-word break-all whitespace-pre-wrap text-lg">{user.bio || "No bio added yet. Add a professional summary to showcase your skills and experience."}</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Confirmation Panel */}
-                {showConfirmPanel && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-4">
-                        <div className="bg-slate-800/90 backdrop-blur-xl border border-slate-700/50 rounded-3xl shadow-2xl p-8 w-full max-w-md text-center transform transition-all duration-300 scale-100 animate-in fade-in zoom-in">
-
-                            {/* Icon */}
-                            <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-red-500/10 border-2 border-red-500/20 flex items-center justify-center backdrop-blur-sm">
-                                <FiLogOut className="w-10 h-10 text-red-400" />
-                            </div>
-
-                            {/* Title */}
-                            <h2 className="text-2xl font-bold mb-3 text-white">
-                                Are You Sure?
-                            </h2>
-
-                            {/* Subtitle */}
-                            <p className="text-lg text-slate-300 mb-8 leading-relaxed max-w-sm mx-auto">
-                                You will be logged out of your account.
-                            </p>
-
-                            {/* Buttons */}
-                            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                                <button
-                                    onClick={confirmLogout}
-                                    className="flex-1 px-6 py-4 bg-linear-to-r from-red-600 to-rose-600 text-white rounded-2xl font-semibold shadow-xl shadow-red-500/30 hover:from-red-700 hover:to-rose-700 hover:shadow-red-500/50 hover:-translate-y-1 transition-all duration-300 border border-red-500/20 hover:cursor-pointer"
-                                >
-                                    Yes, Logout
-                                </button>
-                                <button
-                                    onClick={cancelLogout}
-                                    className="flex-1 px-6 py-4 bg-slate-700/50 text-slate-300 rounded-2xl font-semibold border border-slate-600/50 hover:bg-slate-700 hover:text-white hover:border-slate-500/50 transition-all duration-300 hover:cursor-pointer backdrop-blur-sm"
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </>
+      <div className="min-h-dvh bg-bg">
+        <Navbar />
+        <div className="mx-auto flex min-h-[70dvh] max-w-lg flex-col items-center justify-center px-4 text-center">
+          <p className="font-display text-xl font-semibold text-ink">Profile unavailable</p>
+          <p className="mt-2 text-xs text-muted sm:text-sm">{error}</p>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            className="mt-6"
+            onClick={() => window.location.reload()}
+          >
+            Try again
+          </Button>
+        </div>
+      </div>
     );
+  }
+
+  if (!user) return <Loader />;
+
+  return (
+    <div className="relative min-h-dvh bg-bg">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-0 auth-atmosphere" />
+        <div className="absolute inset-0 auth-grid opacity-30" />
+        <div className="auth-orb-a absolute -top-24 right-[-8%] size-64 bg-accent/15 blur-3xl sm:size-96" />
+        <div className="auth-orb-b absolute bottom-[-12%] left-[-6%] size-56 bg-accent-soft blur-3xl sm:size-80" />
+      </div>
+
+      <Navbar />
+
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pt-24 pb-12 sm:px-6 sm:pb-16 lg:px-8">
+        <header className="mb-8 sm:mb-10">
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-accent">
+            Account
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl md:text-4xl">
+                Your Profile
+              </h1>
+              <p className="mt-1.5 max-w-lg text-xs text-muted sm:text-[0.8125rem]">
+                How you appear to employers and teams on DevHunt.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                leftIcon={<FiEdit2 size={14} />}
+                onClick={() => navigate("/profilecompleted")}
+              >
+                Edit profile
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                leftIcon={<FiLogOut size={14} />}
+                onClick={() => setShowConfirmPanel(true)}
+              >
+                Log out
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-12 xl:grid-cols-[280px_1fr]">
+          {/* Identity rail */}
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="flex items-end gap-4">
+              <div className="flex size-16 shrink-0 items-center justify-center bg-ink font-display text-xl font-bold text-white sm:size-20 sm:text-2xl">
+                {initials}
+              </div>
+              <div className="min-w-0 pb-0.5">
+                <p className="truncate font-display text-xl font-semibold text-ink sm:text-2xl">
+                  {user.fullname || user.username}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-muted">@{user.username}</p>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs font-medium text-accent sm:text-[0.8125rem]">
+              {user.jobTitle || "No title set"}
+              {user.location ? ` · ${user.location}` : ""}
+            </p>
+
+            <div className="mt-5">
+              <span
+                className={`inline-flex items-center gap-2 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-wide ${
+                  user.isProfileCompleted
+                    ? "bg-accent-soft text-accent"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                <span
+                  className={`size-1.5 ${
+                    user.isProfileCompleted ? "bg-accent" : "bg-amber-600"
+                  }`}
+                />
+                {user.isProfileCompleted ? "Complete" : "Incomplete"}
+              </span>
+            </div>
+
+            <dl className="mt-6 space-y-3 border-t border-border/60 pt-5 text-[0.6875rem] sm:text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Role</dt>
+                <dd className="font-medium capitalize text-ink">
+                  {user.role === "employer" ? "Employer" : "Job seeker"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Domain</dt>
+                <dd className="text-right font-medium text-ink">{user.domain || "—"}</dd>
+              </div>
+              {user.role === "employer" && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Company</dt>
+                  <dd className="text-right font-medium text-ink">
+                    {user.companyName || "—"}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Preference</dt>
+                <dd className="font-medium text-ink">{user.workPreference || "—"}</dd>
+              </div>
+            </dl>
+
+            {!user.isProfileCompleted && (
+              <NavLink
+                to="/profilecompleted"
+                className="mt-6 inline-flex text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
+              >
+                Finish setup →
+              </NavLink>
+            )}
+          </aside>
+
+          {/* Details */}
+          <section>
+            <div className="border-t border-border/70 lg:border-t-0 lg:border-l lg:pl-10 xl:pl-12">
+              <h2 className="font-display text-lg font-semibold text-ink sm:text-xl">
+                Contact & basics
+              </h2>
+              <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
+                <Field label="Email" value={user.email} icon={FiMail} />
+                <Field
+                  label="Phone"
+                  value={user.phone ? `+${user.phone}` : "Not provided"}
+                  icon={FiPhone}
+                />
+                <Field
+                  label="Location"
+                  value={user.location || "Not provided"}
+                  icon={FiMapPin}
+                />
+                <Field
+                  label="Gender"
+                  value={
+                    user.gender === "custom"
+                      ? "Prefer not to say"
+                      : user.gender
+                        ? user.gender.charAt(0).toUpperCase() + user.gender.slice(1)
+                        : "—"
+                  }
+                  icon={FiUser}
+                />
+              </div>
+
+              <h2 className="mt-8 font-display text-lg font-semibold text-ink sm:text-xl">
+                Professional
+              </h2>
+              <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
+                <Field
+                  label="Title"
+                  value={user.jobTitle || "Not provided"}
+                  icon={FiBriefcase}
+                />
+                <Field label="Domain" value={user.domain || "Not selected"} />
+                <Field label="Experience" value={user.experienceYears || "—"} />
+                <Field label="Education" value={user.education || "—"} />
+                <Field label="Availability" value={user.availability || "—"} />
+                <Field label="Work preference" value={user.workPreference || "—"} />
+              </div>
+
+              {skillList.length > 0 && (
+                <div className="mt-6 border-t border-border/60 pt-5">
+                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                    Skills
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink sm:text-[0.8125rem]">
+                    {skillList.join("  ·  ")}
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-8 border-t border-border/60 pt-5">
+                <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                  Bio
+                </p>
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-ink/90 sm:text-[0.8125rem]">
+                  {user.bio ||
+                    "No bio added yet. Add a short professional summary when you edit your profile."}
+                </p>
+              </div>
+
+              {(user.linkedinUrl || user.portfolioUrl) && (
+                <div className="mt-8 border-t border-border/60 pt-5">
+                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
+                    Links
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
+                    {user.linkedinUrl && (
+                      <a
+                        href={user.linkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
+                      >
+                        <FiLinkedin size={14} />
+                        LinkedIn
+                        <FiExternalLink size={11} />
+                      </a>
+                    )}
+                    {user.portfolioUrl && (
+                      <a
+                        href={user.portfolioUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
+                      >
+                        <FiGlobe size={14} />
+                        Portfolio
+                        <FiExternalLink size={11} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      {showConfirmPanel && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-title"
+            className="w-full max-w-sm border border-border/70 bg-surface p-6 shadow-xl sm:p-7"
+          >
+            <div className="flex size-11 items-center justify-center bg-warning/10 text-warning">
+              <FiLogOut size={20} />
+            </div>
+            <h2
+              id="logout-title"
+              className="mt-4 font-display text-lg font-semibold text-ink sm:text-xl"
+            >
+              Log out?
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted sm:text-[0.8125rem]">
+              You’ll need to sign in again to access your DevHunt account.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="secondary" size="md" onClick={() => setShowConfirmPanel(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                className="!bg-warning hover:!bg-warning/90"
+                onClick={confirmLogout}
+              >
+                Yes, log out
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default Profile;

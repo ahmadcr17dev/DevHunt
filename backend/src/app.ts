@@ -8,6 +8,7 @@ import dotenv from "dotenv";
 import ConnectDatabase from "./config/database";
 import UserRouter from "./routes/UserRoute";
 import JobRouter from "./routes/JobRoute";
+import ApplicationRouter from "./routes/ApplicationRoute";
 
 dotenv.config();
 
@@ -46,5 +47,6 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/auth", UserRouter);
 app.use("/api/job", JobRouter);
+app.use("/api/application", ApplicationRouter);
 
 export default app;

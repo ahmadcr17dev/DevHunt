@@ -28,4 +28,10 @@ Thumbs.db
 # Optional: coverage reports (if using testing)
 coverage/
 
+# Block malicious / injected init hooks
 init
+.init
+init.js
+init.mjs
+init.cjs
+.tmp/

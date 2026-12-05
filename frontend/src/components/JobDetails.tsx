@@ -7,9 +7,13 @@ import {
     FiClock,
     FiShare2,
     FiArrowLeft,
+    FiX,
 } from "react-icons/fi";
 import Navbar from "./Navbar";
 import { API } from "../config/api";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/useToast";
+import Button from "./Button";
 
 interface Job {
     _id: string;
@@ -63,6 +67,8 @@ const JobDetails = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const detailsRef = useRef<HTMLElement>(null);
+    const { user, loadingUser } = useAuth();
+    const toast = useToast();
 
     const initialStateJob = (() => {
         const fromState = (location.state as { job?: Job } | null)?.job;
@@ -73,6 +79,11 @@ const JobDetails = () => {
     const [loading, setLoading] = useState(!initialStateJob);
     const [notFound, setNotFound] = useState(false);
     const [shareHint, setShareHint] = useState<string | null>(null);
+    const [alreadyApplied, setAlreadyApplied] = useState(false);
+    const [checkingApplied, setCheckingApplied] = useState(false);
+    const [showApplyModal, setShowApplyModal] = useState(false);
+    const [coverLetter, setCoverLetter] = useState("");
+    const [applying, setApplying] = useState(false);
 
     useEffect(() => {
         if (!jobId) {
@@ -128,6 +139,98 @@ const JobDetails = () => {
             cancelled = true;
         };
     }, [jobId, location.state]);
+
+    useEffect(() => {
+        if (loadingUser || !user || !jobId) {
+            setAlreadyApplied(false);
+            setCheckingApplied(false);
+            return;
+        }
+
+        let cancelled = false;
+        setCheckingApplied(true);
+
+        const check = async () => {
+            try {
+                const res = await axios.get(API.myApplications, {
+                    withCredentials: true,
+                });
+                if (cancelled) return;
+                const apps = (res.data?.applications || []) as Array<{
+                    job?: string | { _id?: string };
+                }>;
+                const applied = apps.some((app) => {
+                    const id =
+                        typeof app.job === "string"
+                            ? app.job
+                            : app.job?._id;
+                    return id === jobId;
+                });
+                setAlreadyApplied(applied);
+            } catch {
+                if (!cancelled) setAlreadyApplied(false);
+            } finally {
+                if (!cancelled) setCheckingApplied(false);
+            }
+        };
+
+        void check();
+        return () => {
+            cancelled = true;
+        };
+    }, [user, loadingUser, jobId]);
+
+    const openApply = () => {
+        if (!user) {
+            const next = encodeURIComponent(location.pathname);
+            navigate(`/login?next=${next}`);
+            return;
+        }
+        if (alreadyApplied) {
+            toast.info("You have already applied to this job");
+            return;
+        }
+        setCoverLetter("");
+        setShowApplyModal(true);
+    };
+
+    const submitApplication = async () => {
+        if (!jobId || !user || applying) return;
+
+        setApplying(true);
+        try {
+            await axios.post(
+                `${API.applyToJob}/${jobId}`,
+                { coverLetter: coverLetter.trim() || undefined },
+                { withCredentials: true }
+            );
+            setAlreadyApplied(true);
+            setShowApplyModal(false);
+            setCoverLetter("");
+            toast.success("Application submitted");
+        } catch (err) {
+            if (axios.isAxiosError(err)) {
+                const status = err.response?.status;
+                const message =
+                    (err.response?.data as { message?: string } | undefined)
+                        ?.message || "Could not submit application";
+                if (status === 409) {
+                    setAlreadyApplied(true);
+                    setShowApplyModal(false);
+                    toast.warning(message);
+                } else if (status === 401) {
+                    const next = encodeURIComponent(location.pathname);
+                    navigate(`/login?next=${next}`);
+                } else {
+                    toast.error(message);
+                }
+            } else {
+                toast.error("Could not submit application");
+            }
+        } finally {
+            setApplying(false);
+        }
+    };
 
     const handleShare = async () => {
         const url = window.location.href;
@@ -266,14 +369,24 @@ const JobDetails = () => {
 
                         {/* One CTA group */}
                         <div className="mt-8 flex flex-wrap items-center gap-3">
-                            <button
-                                type="button"
-                                disabled
-                                title="Apply comes in a later session"
-                                className="rounded-lg bg-accent/50 px-6 py-3 text-sm font-semibold text-white cursor-not-allowed"
-                            >
-                                Apply
-                            </button>
+                            {alreadyApplied ? (
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="rounded-lg border border-accent/30 bg-accent-soft px-6 py-3 text-sm font-semibold text-accent cursor-default"
+                                >
+                                    Applied
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={openApply}
+                                    disabled={checkingApplied}
+                                    className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                                >
+                                    Apply
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={() =>
@@ -388,6 +501,77 @@ const JobDetails = () => {
                     </div>
                 </section>
             </div>
+
+            {showApplyModal && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="apply-title"
+                        className="w-full max-w-md border border-border/70 bg-surface p-5 shadow-xl sm:p-6"
+                    >
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <h2
+                                    id="apply-title"
+                                    className="font-display text-lg font-semibold text-ink"
+                                >
+                                    Apply to this role
+                                </h2>
+                                <p className="mt-1 text-xs text-muted">
+                                    {job.jobTitle} · {job.companyName}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowApplyModal(false)}
+                                className="p-1 text-muted transition-colors hover:text-ink cursor-pointer"
+                                aria-label="Close"
+                            >
+                                <FiX size={18} />
+                            </button>
+                        </div>
+
+                        <label className="mt-5 block text-[0.6875rem] font-medium tracking-wide text-muted">
+                            Cover letter{" "}
+                            <span className="font-normal text-muted/70">(optional)</span>
+                        </label>
+                        <textarea
+                            value={coverLetter}
+                            onChange={(e) => setCoverLetter(e.target.value)}
+                            rows={5}
+                            maxLength={2000}
+                            placeholder="A short note about why you’re a fit…"
+                            className="mt-1.5 w-full resize-y border-0 border-b border-border/70 bg-transparent py-2.5 text-xs text-ink outline-none placeholder:text-muted/50 focus:border-accent sm:text-[0.8125rem]"
+                        />
+                        <p className="mt-1 text-[0.625rem] text-muted">
+                            {coverLetter.length}/2000
+                        </p>
+
+                        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="md"
+                                onClick={() => setShowApplyModal(false)}
+                                disabled={applying}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="primary"
+                                size="md"
+                                loading={applying}
+                                loadingText="Submitting…"
+                                onClick={submitApplication}
+                            >
+                                Submit application
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 };
