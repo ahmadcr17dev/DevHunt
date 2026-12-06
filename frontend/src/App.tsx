@@ -11,8 +11,12 @@ import PostJob from "./components/PostJob";
 import JobsOverview from "./components/JobsOverview";
 import EmployerAccount from "./components/EmployerAccount";
 import UpdateJobs from "./components/UpdateJobs";
+import EditJob from "./components/EditJob";
 import JobPage from "./components/Jobs";
 import JobDetails from "./components/JobDetails";
+import MyApplications from "./components/MyApplications";
+import JobApplicants from "./components/JobApplicants";
+import EmployerStatistics from "./components/EmployerStatistics";
 
 const App = () => {
   return (
@@ -28,6 +32,7 @@ const App = () => {
       <Route element={<ProtectedRoute />}>
         <Route path="/profilecompleted" element={<ProfileCompleted />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/applications" element={<MyApplications />} />
       </Route>
 
       <Route element={<EmployerProtectedRoute />}>
@@ -36,6 +41,9 @@ const App = () => {
           <Route path="getmyjobs" element={<JobsOverview />} />
           <Route path="createjob" element={<PostJob />} />
           <Route path="updatejobs" element={<UpdateJobs />} />
+          <Route path="updatejob/:id" element={<EditJob />} />
+          <Route path="jobs/:id/applicants" element={<JobApplicants />} />
+          <Route path="statistics" element={<EmployerStatistics />} />
           <Route path="myaccount" element={<EmployerAccount />} />
         </Route>
       </Route>

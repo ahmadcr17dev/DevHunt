@@ -27,11 +27,16 @@ app.use(
     cors({
         origin(origin, callback) {
             // Allow same-origin / non-browser / local tooling with no Origin header
-            if (!origin || allowedOrigins.includes(origin) || origin.endsWith(".vercel.app")) {
+            if (
+                !origin ||
+                allowedOrigins.includes(origin) ||
+                origin.endsWith(".vercel.app")
+            ) {
                 callback(null, true);
                 return;
             }
-            callback(new Error(`CORS blocked for origin: ${origin}`));
+            // Reject without throwing — a thrown Error can surface as a 500 on preflight
+            callback(null, false);
         },
         credentials: true,
     })
