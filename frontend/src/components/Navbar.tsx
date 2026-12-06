@@ -40,6 +40,9 @@ const Navbar = () => {
 
             {user ? (
               <div className="flex items-center gap-4">
+                <NavLink to="/applications" className={linkClass}>
+                  Applications
+                </NavLink>
                 <NavLink
                   to="/profile"
                   className="flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-200 hover:text-ink"
@@ -96,6 +99,13 @@ const Navbar = () => {
               </NavLink>
               {user ? (
                 <>
+                  <NavLink
+                    to="/applications"
+                    className="text-sm font-medium text-muted"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    Applications
+                  </NavLink>
                   <NavLink
                     to="/profile"
                     className="text-sm font-medium text-muted"

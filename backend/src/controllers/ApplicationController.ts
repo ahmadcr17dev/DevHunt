@@ -140,4 +140,55 @@ const GetJobApplicants = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export { ApplyToJob, GetMyApplications, GetJobApplicants };
+const UpdateApplicationStatus = async (req: AuthRequest, res: Response) => {
+    try {
+        if (!req.user?._id) {
+            return res.status(401).json({ success: false, message: "Unauthorized" });
+        }
+
+        const applicationId = paramId(req.params.applicationId);
+        if (!mongoose.Types.ObjectId.isValid(applicationId)) {
+            return res.status(404).json({ success: false, message: "Application not found" });
+        }
+
+        const status = req.body?.status as string | undefined;
+        const allowed = ["pending", "reviewed", "rejected", "accepted"] as const;
+        if (!status || !allowed.includes(status as (typeof allowed)[number])) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be pending, reviewed, rejected, or accepted",
+            });
+        }
+
+        const application = await ApplicationModel.findById(applicationId);
+        if (!application) {
+            return res.status(404).json({ success: false, message: "Application not found" });
+        }
+
+        const job = await JobModel.findById(application.job);
+        if (!job) {
+            return res.status(404).json({ success: false, message: "Job not found" });
+        }
+
+        if (job.employer.toString() !== req.user._id) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only update applications for your own jobs",
+            });
+        }
+
+        application.status = status as (typeof allowed)[number];
+        await application.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Application status updated",
+            application,
+        });
+    } catch (err) {
+        console.error("UpdateApplicationStatus Error:", err);
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
+export { ApplyToJob, GetMyApplications, GetJobApplicants, UpdateApplicationStatus };

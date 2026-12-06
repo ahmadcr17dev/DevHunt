@@ -31,7 +31,7 @@ const GetAllJobs = async (req: AuthRequest, res: Response) => {
             status: "active",
             expireAt: { $gte: new Date() } // only non-expired jobs will be fetched
         };
-        const { search, jobType, jobLocationType, jobCategory } = req.query;
+        const { search, jobType, jobLocationType, jobCategory, skip, limit } = req.query;
 
         // Build the same query for both count and find
         if (search) {
@@ -45,18 +45,29 @@ const GetAllJobs = async (req: AuthRequest, res: Response) => {
         if (jobLocationType) query.jobLocationType = jobLocationType;
         if (jobCategory) query.jobCategory = jobCategory;
 
-        // 🔥 EFFICIENT: Get count and jobs in parallel
+        const parsedLimit = Math.min(
+            Math.max(parseInt(String(limit ?? "10"), 10) || 10, 1),
+            50
+        );
+        const parsedSkip = Math.max(parseInt(String(skip ?? "0"), 10) || 0, 0);
+
+        // Get count and page of jobs in parallel
         const [jobs, total] = await Promise.all([
             JobModel.find(query)
                 .populate("employer", "name email")
-                .sort({ createdAt: -1 }),
-            JobModel.countDocuments(query) // ✅ Fast count without fetching documents
+                .sort({ createdAt: -1 })
+                .skip(parsedSkip)
+                .limit(parsedLimit),
+            JobModel.countDocuments(query),
         ]);
 
         res.status(200).json({
             success: true,
             jobs,
-            total, // ✅ Accurate total count
+            total,
+            skip: parsedSkip,
+            limit: parsedLimit,
+            hasMore: parsedSkip + jobs.length < total,
             filtersApplied: {
                 search: search || null,
                 jobType: jobType || null,

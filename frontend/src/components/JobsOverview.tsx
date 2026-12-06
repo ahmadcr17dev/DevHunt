@@ -1,7 +1,8 @@
 // components/JobOverview.tsx
 import React, { useState, useEffect } from 'react';
-import { Trash2, MapPin, CoinsIcon, Clock, Briefcase, AlertCircle, RefreshCw } from 'lucide-react';
+import { Trash2, MapPin, CoinsIcon, Clock, Briefcase, AlertCircle, RefreshCw, Users } from 'lucide-react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { API } from '../config/api';
 
 interface Job {
@@ -159,6 +160,8 @@ interface JobCardProps {
 }
 
 const JobCard: React.FC<JobCardProps> = ({ job, onDelete, isDeleting }) => {
+    const navigate = useNavigate();
+
     return (
         <div className="group bg-slate-800/80 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-2xl hover:shadow-blue-500/25 transition-all duration-500 hover:-translate-y-2 hover:border-blue-500/50 overflow-hidden">
             {/* Job Header */}
@@ -177,19 +180,28 @@ const JobCard: React.FC<JobCardProps> = ({ job, onDelete, isDeleting }) => {
                         </div>
                     </div>
 
-                    {/* Delete Button */}
-                    <button
-                        onClick={() => onDelete(job._id)}
-                        disabled={isDeleting}
-                        className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/20 rounded-xl transition-all duration-300 hover:scale-110 ml-3 opacity-0 group-hover:opacity-100"
-                        title="Delete job"
-                    >
-                        {isDeleting ? (
-                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-400"></div>
-                        ) : (
-                            <Trash2 className="h-4 w-4 hover:cursor-pointer" />
-                        )}
-                    </button>
+                    <div className="ml-3 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/employer/jobs/${job._id}/applicants`)}
+                            className="p-2 text-slate-500 hover:text-[#5EEAD4] hover:bg-[#0E7C7B]/20 rounded-xl transition-all duration-300 cursor-pointer"
+                            title="View applicants"
+                        >
+                            <Users className="h-4 w-4" />
+                        </button>
+                        <button
+                            onClick={() => onDelete(job._id)}
+                            disabled={isDeleting}
+                            className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-500/20 rounded-xl transition-all duration-300 hover:scale-110"
+                            title="Delete job"
+                        >
+                            {isDeleting ? (
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-red-400"></div>
+                            ) : (
+                                <Trash2 className="h-4 w-4 hover:cursor-pointer" />
+                            )}
+                        </button>
+                    </div>
                 </div>
 
                 {/* Job Details */}

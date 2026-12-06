@@ -135,11 +135,35 @@ Session restore: on load, the frontend calls `/api/auth/profile` with `credentia
 
 ## Deploy (Vercel)
 
-`vercel.json` runs frontend + backend as services and rewrites `/api/*` to the backend. Set these in the Vercel project:
+`vercel.json` builds the Vite app and rewrites `/api/*` → serverless Express (`api/index.ts`). Keep frontend API helpers as **relative** `/api/...` paths so cookies stay first-party on the same host.
 
-**Backend:** `MONGO_URI`, `JWT_TOKEN`, `CLIENT_URL` (production frontend URL), `NODE_ENV=production`
+### Required Vercel env vars
 
-**Frontend:** relative `VITE_*` keys (same as `.env.example`) work when `/api` is rewritten to the API service.
+| Variable | Where | Value |
+| --- | --- | --- |
+| `MONGO_URI` | Vercel project | Atlas connection string (`devhunt` DB) |
+| `JWT_TOKEN` | Vercel project | Strong secret for signing auth cookies |
+| `CLIENT_URL` | Vercel project | Production site origin, e.g. `https://your-app.vercel.app` (comma-separate extras) |
+| `NODE_ENV` | Vercel project | `production` (or rely on `VERCEL=1`) |
+
+Optional:
+
+| Variable | Purpose |
+| --- | --- |
+| `COOKIE_SAMESITE` | Default `lax` (correct for same-origin `/api` rewrites). Set `none` only if the API is on a **different** site than the UI. |
+| `VITE_*` | Usually unnecessary on Vercel if you use relative defaults from `frontend/.env.example`. |
+
+### Cookie settings (auth)
+
+| Option | Production (Vercel rewrite) | Local |
+| --- | --- | --- |
+| `httpOnly` | `true` | `true` |
+| `sameSite` | `lax` | `lax` |
+| `secure` | `true` (`NODE_ENV=production` or `VERCEL=1`) | `false` |
+| `path` | `/` | `/` |
+| `maxAge` | 7 days | 7 days |
+
+Use `credentials: "include"` / `withCredentials: true` on auth requests. Do not put the JWT in localStorage.
 
 ## Scripts
 

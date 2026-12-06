@@ -11,7 +11,11 @@ import {
     FiAlertTriangle,
     FiPlus,
     FiSearch,
+    FiToggleLeft,
+    FiToggleRight,
+    FiUsers,
 } from "react-icons/fi"
+import { useToast } from "../context/useToast"
 
 interface Job {
     _id: string
@@ -86,6 +90,7 @@ const LOCATION_TYPE_COLORS: Record<string, string> = {
 
 const UpdateJobs = () => {
     const navigate = useNavigate()
+    const toast = useToast()
     const [jobs, setJobs] = useState<Job[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState("")
@@ -93,6 +98,7 @@ const UpdateJobs = () => {
     const [search, setSearch] = useState("")
     const [jobToDelete, setJobToDelete] = useState<Job | null>(null)
     const [deleting, setDeleting] = useState(false)
+    const [togglingId, setTogglingId] = useState<string | null>(null)
 
     useEffect(() => {
         fetchJobs()
@@ -130,6 +136,35 @@ const UpdateJobs = () => {
             setTimeout(() => setError(""), 1500)
         } finally {
             setDeleting(false)
+        }
+    }
+
+    const handleToggleStatus = async (job: Job) => {
+        if (togglingId) return
+        const previous = job.status
+        const next = previous === "active" ? "closed" : "active"
+
+        setTogglingId(job._id)
+        setJobs((prev) =>
+            prev.map((j) => (j._id === job._id ? { ...j, status: next } : j))
+        )
+
+        try {
+            await axios.patch(
+                `${API.toggleJobStatus}/${job._id}`,
+                {},
+                { withCredentials: true }
+            )
+            toast.success(next === "active" ? "Job opened" : "Job closed")
+        } catch {
+            setJobs((prev) =>
+                prev.map((j) =>
+                    j._id === job._id ? { ...j, status: previous } : j
+                )
+            )
+            toast.error("Could not update job status")
+        } finally {
+            setTogglingId(null)
         }
     }
 
@@ -232,7 +267,7 @@ const UpdateJobs = () => {
                                     <div className="flex items-center gap-1.5 mt-0.5">
                                         <p className="text-slate-400 text-xs truncate">{job.companyName}</p>
                                         <span className="text-slate-600">·</span>
-                                        <FiMapPin size={10} className="text-slate-500 flex-shrink-0" />
+                                        <FiMapPin size={10} className="text-slate-500 shrink-0" />
                                         <p className="text-slate-500 text-xs truncate">{job.jobLocation}</p>
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-1 sm:hidden">
@@ -253,11 +288,25 @@ const UpdateJobs = () => {
                                 </div>
 
                                 {/* Status */}
-                                <div className="col-span-2 hidden md:flex items-center gap-2">
-                                    <span className={`w-2 h-2 rounded-full flex-shrink-0 ${job.status === "active" ? "bg-green-400" : "bg-slate-500"}`} />
-                                    <span className={`text-xs font-medium capitalize ${job.status === "active" ? "text-green-400" : "text-slate-400"}`}>
+                                <div className="col-span-2 hidden md:flex items-center">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleStatus(job)}
+                                        disabled={togglingId === job._id}
+                                        title={job.status === "active" ? "Close job" : "Open job"}
+                                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[0.6875rem] font-semibold capitalize transition-colors cursor-pointer disabled:opacity-60 ${
+                                            job.status === "active"
+                                                ? "border-[#0E7C7B]/40 bg-[#0E7C7B]/15 text-[#5EEAD4]"
+                                                : "border-slate-600 bg-slate-700/40 text-slate-400 hover:border-[#0E7C7B]/40 hover:text-[#5EEAD4]"
+                                        }`}
+                                    >
+                                        {job.status === "active" ? (
+                                            <FiToggleRight size={14} />
+                                        ) : (
+                                            <FiToggleLeft size={14} />
+                                        )}
                                         {job.status}
-                                    </span>
+                                    </button>
                                 </div>
 
                                 {/* Actions */}
@@ -267,7 +316,25 @@ const UpdateJobs = () => {
                                         {new Date(job.createdAt).toLocaleDateString()}
                                     </span>
                                     <button
-                                        onClick={() => navigate(`${API.updateJobPath}/${job._id}`)}
+                                        type="button"
+                                        onClick={() => handleToggleStatus(job)}
+                                        disabled={togglingId === job._id}
+                                        title={job.status === "active" ? "Close job" : "Open job"}
+                                        className="inline-flex items-center gap-1 rounded-md border border-[#0E7C7B]/35 px-2 py-1 text-[0.625rem] font-semibold text-[#5EEAD4] md:hidden cursor-pointer disabled:opacity-60"
+                                    >
+                                        {job.status === "active" ? "Close" : "Open"}
+                                    </button>
+                                    <button
+                                        onClick={() =>
+                                            navigate(`/employer/jobs/${job._id}/applicants`)
+                                        }
+                                        className="p-2 rounded-xl text-slate-400 hover:text-[#5EEAD4] hover:bg-[#0E7C7B]/15 transition-all duration-200 hover:cursor-pointer"
+                                        title="View applicants"
+                                    >
+                                        <FiUsers size={15} />
+                                    </button>
+                                    <button
+                                        onClick={() => navigate(`/employer/updatejob/${job._id}`)}
                                         className="p-2 rounded-xl text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-all duration-200 hover:cursor-pointer"
                                         title="Edit job"
                                     > 

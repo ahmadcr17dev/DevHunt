@@ -65,52 +65,71 @@ const emptyFilters: Filters = {
     jobLocationType: "",
 };
 
+const PAGE_SIZE = 10;
+
 const JobPage = () => {
     const navigate = useNavigate();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [filters, setFilters] = useState<Filters>(emptyFilters);
     const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
     const [total, setTotal] = useState(0);
+    const [hasMore, setHasMore] = useState(false);
 
-    const fetchJobs = useCallback(async (active: Filters) => {
-        try {
-            setLoading(true);
-            setError(null);
+    const fetchJobs = useCallback(
+        async (active: Filters, skip = 0, append = false) => {
+            try {
+                if (append) setLoadingMore(true);
+                else {
+                    setLoading(true);
+                    setError(null);
+                }
 
-            const params = new URLSearchParams();
-            // Backend search covers title, company, and jobLocation
-            const searchValue = [active.search, active.location]
-                .filter(Boolean)
-                .join(" ")
-                .trim();
-            if (searchValue) params.set("search", searchValue);
-            if (active.jobType) params.set("jobType", active.jobType);
-            if (active.jobLocationType) {
-                params.set("jobLocationType", active.jobLocationType);
+                const params = new URLSearchParams();
+                // Backend search covers title, company, and jobLocation
+                const searchValue = [active.search, active.location]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim();
+                if (searchValue) params.set("search", searchValue);
+                if (active.jobType) params.set("jobType", active.jobType);
+                if (active.jobLocationType) {
+                    params.set("jobLocationType", active.jobLocationType);
+                }
+                if (active.jobCategory) {
+                    params.set("jobCategory", active.jobCategory);
+                }
+                params.set("skip", String(skip));
+                params.set("limit", String(PAGE_SIZE));
+
+                const res = await axios.get(
+                    `${API.getAllJobs}?${params.toString()}`
+                );
+
+                const nextJobs = (res.data.jobs || []) as Job[];
+                setJobs((prev) => (append ? [...prev, ...nextJobs] : nextJobs));
+                setTotal(typeof res.data.total === "number" ? res.data.total : 0);
+                setHasMore(Boolean(res.data.hasMore));
+            } catch (err) {
+                console.error("Failed to fetch jobs:", err);
+                if (!append) {
+                    setError("Could not load jobs. Please try again.");
+                    setJobs([]);
+                    setTotal(0);
+                    setHasMore(false);
+                }
+            } finally {
+                if (append) setLoadingMore(false);
+                else setLoading(false);
             }
-            if (active.jobCategory) params.set("jobCategory", active.jobCategory);
-
-            const query = params.toString();
-            const res = await axios.get(
-                query ? `${API.getAllJobs}?${query}` : API.getAllJobs
-            );
-
-            setJobs(res.data.jobs || []);
-            setTotal(typeof res.data.total === "number" ? res.data.total : 0);
-        } catch (err) {
-            console.error("Failed to fetch jobs:", err);
-            setError("Could not load jobs. Please try again.");
-            setJobs([]);
-            setTotal(0);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+        },
+        []
+    );
 
     useEffect(() => {
-        void fetchJobs(appliedFilters);
+        void fetchJobs(appliedFilters, 0, false);
     }, [appliedFilters, fetchJobs]);
 
     const updateFilter = (key: keyof Filters, value: string) => {
@@ -124,6 +143,11 @@ const JobPage = () => {
     const clearFilters = () => {
         setFilters(emptyFilters);
         setAppliedFilters(emptyFilters);
+    };
+
+    const loadMore = () => {
+        if (loading || loadingMore || !hasMore) return;
+        void fetchJobs(appliedFilters, jobs.length, true);
     };
 
     const openJob = (job: Job) => {
@@ -364,6 +388,27 @@ const JobPage = () => {
                                             onOpen={() => openJob(job)}
                                         />
                                     ))}
+
+                                    {hasMore && (
+                                        <div className="pt-4 text-center">
+                                            <button
+                                                type="button"
+                                                onClick={loadMore}
+                                                disabled={loadingMore}
+                                                className="inline-flex min-w-40 items-center justify-center rounded-lg border border-[#0E7C7B]/35 bg-[#E7F4F3] px-5 py-2.5 text-sm font-semibold text-[#0E7C7B] transition-colors hover:bg-accent hover:text-white cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                                            >
+                                                {loadingMore
+                                                    ? "Loading…"
+                                                    : "Load more"}
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {!hasMore && jobs.length > 0 && (
+                                        <p className="pt-2 text-center text-xs text-muted">
+                                            You&apos;ve reached the end of results
+                                        </p>
+                                    )}
                                 </div>
                             )}
                         </section>

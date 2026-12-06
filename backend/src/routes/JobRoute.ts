@@ -11,6 +11,6 @@ JobRouter.get("/getjobsbyid/:id", GetJobsByID);
 JobRouter.get("/getmyjobs", Protect, EmployerOnly, GetMyJobs);
 JobRouter.patch("/updatejob/:id", Protect, EmployerOnly, UpdateJob);
 JobRouter.delete("/deletejob/:id", Protect, EmployerOnly, DeleteJob);
-JobRouter.patch("/togglejobstatus/:id", ToggleJobStatus);
+JobRouter.patch("/togglejobstatus/:id", Protect, EmployerOnly, ToggleJobStatus);
 
 export default JobRouter;
