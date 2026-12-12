@@ -191,4 +191,101 @@ const UpdateApplicationStatus = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export { ApplyToJob, GetMyApplications, GetJobApplicants, UpdateApplicationStatus };
+/** Seeker withdraws their own application while it is still pending. */
+const WithdrawApplication = async (req: AuthRequest, res: Response) => {
+    try {
+        const applicationId = paramId(req.params.applicationId);
+        if (!mongoose.Types.ObjectId.isValid(applicationId)) {
+            return res.status(404).json({ success: false, message: "Application not found" });
+        }
+
+        const application = await ApplicationModel.findOne({
+            _id: applicationId,
+            applicant: req.user!._id,
+        });
+        if (!application) {
+            return res.status(404).json({ success: false, message: "Application not found" });
+        }
+        if (application.status !== "pending") {
+            return res.status(400).json({
+                success: false,
+                message: "Only pending applications can be withdrawn",
+            });
+        }
+
+        await application.deleteOne();
+        return res.status(200).json({ success: true, message: "Application withdrawn" });
+    } catch (err) {
+        console.error("WithdrawApplication Error:", err);
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
+/** One aggregate for the employer dashboard instead of one request per job. */
+const GetEmployerStats = async (req: AuthRequest, res: Response) => {
+    try {
+        const employerId = new mongoose.Types.ObjectId(req.user!._id);
+        const now = new Date();
+
+        const [jobCounts, applicationCounts, perJob] = await Promise.all([
+            JobModel.aggregate<{ _id: null; total: number; active: number; closed: number; expired: number }>([
+                { $match: { employer: employerId } },
+                {
+                    $group: {
+                        _id: null,
+                        total: { $sum: 1 },
+                        active: {
+                            $sum: { $cond: [{ $and: [{ $eq: ["$status", "active"] }, { $gte: ["$expireAt", now] }] }, 1, 0] },
+                        },
+                        closed: { $sum: { $cond: [{ $eq: ["$status", "closed"] }, 1, 0] } },
+                        expired: {
+                            $sum: { $cond: [{ $and: [{ $eq: ["$status", "active"] }, { $lt: ["$expireAt", now] }] }, 1, 0] },
+                        },
+                    },
+                },
+            ]),
+            ApplicationModel.aggregate<{ _id: string; count: number }>([
+                { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "jobDoc" } },
+                { $match: { "jobDoc.employer": employerId } },
+                { $group: { _id: "$status", count: { $sum: 1 } } },
+            ]),
+            ApplicationModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+                { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "jobDoc" } },
+                { $match: { "jobDoc.employer": employerId } },
+                { $group: { _id: "$job", count: { $sum: 1 } } },
+            ]),
+        ]);
+
+        const byStatus = { pending: 0, reviewed: 0, rejected: 0, accepted: 0 };
+        let totalApplications = 0;
+        for (const row of applicationCounts) {
+            if (row._id in byStatus) byStatus[row._id as keyof typeof byStatus] = row.count;
+            totalApplications += row.count;
+        }
+
+        const applicantsPerJob: Record<string, number> = {};
+        for (const row of perJob) applicantsPerJob[row._id.toString()] = row.count;
+
+        const jobs = jobCounts[0] || { total: 0, active: 0, closed: 0, expired: 0 };
+        return res.status(200).json({
+            success: true,
+            stats: {
+                jobs: { total: jobs.total, active: jobs.active, closed: jobs.closed, expired: jobs.expired },
+                applications: { total: totalApplications, ...byStatus },
+                applicantsPerJob,
+            },
+        });
+    } catch (err) {
+        console.error("GetEmployerStats Error:", err);
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
+export {
+    ApplyToJob,
+    GetMyApplications,
+    GetJobApplicants,
+    UpdateApplicationStatus,
+    WithdrawApplication,
+    GetEmployerStats,
+};

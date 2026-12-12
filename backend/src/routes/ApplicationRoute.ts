@@ -4,19 +4,19 @@ import {
     GetMyApplications,
     GetJobApplicants,
     UpdateApplicationStatus,
+    WithdrawApplication,
+    GetEmployerStats,
 } from "../controllers/ApplicationController";
-import { Protect, EmployerOnly } from "../middlewares/AuthMiddleware";
+import { Protect, EmployerOnly, JobSeekerOnly } from "../middlewares/AuthMiddleware";
 
 const ApplicationRouter = express.Router();
 
-ApplicationRouter.post("/apply/:jobId", Protect, ApplyToJob);
-ApplicationRouter.get("/my", Protect, GetMyApplications);
+ApplicationRouter.post("/apply/:jobId", Protect, JobSeekerOnly, ApplyToJob);
+ApplicationRouter.get("/my", Protect, JobSeekerOnly, GetMyApplications);
+ApplicationRouter.delete("/:applicationId", Protect, JobSeekerOnly, WithdrawApplication);
+
+ApplicationRouter.get("/employer/stats", Protect, EmployerOnly, GetEmployerStats);
 ApplicationRouter.get("/job/:jobId", Protect, EmployerOnly, GetJobApplicants);
-ApplicationRouter.patch(
-    "/:applicationId/status",
-    Protect,
-    EmployerOnly,
-    UpdateApplicationStatus
-);
+ApplicationRouter.patch("/:applicationId/status", Protect, EmployerOnly, UpdateApplicationStatus);
 
 export default ApplicationRouter;

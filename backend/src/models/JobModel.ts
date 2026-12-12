@@ -137,4 +137,7 @@ const JobSchema = new Schema<IJob>(
     }
 )
 
+JobSchema.index({ status: 1, expireAt: 1, createdAt: -1 });
+JobSchema.index({ employer: 1, createdAt: -1 });
+
 export default mongoose.model<IJob>("Job", JobSchema);
