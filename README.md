@@ -1,179 +1,123 @@
 # DevHunt
 
-A developer-focused job platform. Job seekers browse and view roles; employers post and manage listings. Auth uses HTTP-only JWT cookies.
+**A focused job board for developers and the teams hiring them.**
 
-## Stack
+Job seekers search for jobs, save the ones they like, apply with a cover letter and track every application. Employers post jobs, review applicants' full profiles and move them through a simple hiring pipeline. Both sides get in-app notifications when something changes.
 
-| Layer | Tech |
-| --- | --- |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Router |
-| Backend | Express 5, TypeScript, Mongoose |
-| Database | MongoDB Atlas |
-| Auth | JWT in HTTP-only cookies (`bcrypt` for passwords) |
+---
 
-## Project structure
+## About the project
 
-```
-DevHunt/
-├── frontend/          # Vite React app (port 5173)
-├── backend/           # Express API (port 5000)
-├── vercel.json        # Frontend + API services + /api rewrites
-└── README.md
-```
+Most job boards are crowded and generic. DevHunt keeps things small and clear: it covers developer jobs, uses two account types and gives each one a short path to what it needs.
 
-## Prerequisites
-
-- Node.js 18+
-- npm
-- MongoDB Atlas cluster (or local MongoDB)
-
-## Setup
-
-### 1. Install dependencies
-
-```bash
-cd backend && npm install
-cd ../frontend && npm install
-```
-
-### 2. Backend environment
-
-Create `backend/.env`:
-
-```env
-PORT=5000
-MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/devhunt?retryWrites=true&w=majority
-JWT_TOKEN=<strong-secret>
-CLIENT_URL=http://localhost:5173
-NODE_ENV=development
-```
-
-Notes:
-
-- Use database name `devhunt` (lowercase) to match Atlas casing.
-- URL-encode special characters in the password (e.g. `$` → `%24`).
-- Allow your IP (or `0.0.0.0/0` for local dev) under Atlas **Network Access**.
-
-### 3. Frontend environment
-
-Copy the example file:
-
-```bash
-cd frontend
-cp .env.example .env
-```
-
-Local values use relative `/api/...` paths. Vite proxies `/api` to `http://localhost:5000` in development.
-
-```env
-VITE_REGISTER_KEY=/api/auth/register
-VITE_LOGIN_KEY=/api/auth/login
-VITE_LOGOUT_KEY=/api/auth/logout
-VITE_PROFILE_KEY=/api/auth/profile
-VITE_PROFILECOMPLETED_KEY=/api/auth/profilecompleted
-VITE_CREATE_JOB_KEY=/api/job/createjob
-VITE_GET_ALL_JOBS=/api/job/getalljobs
-VITE_GET_JOB_BY_ID=/api/job/getjobsbyid
-VITE_GET_MY_JOBS=/api/job/getmyjobs
-VITE_DELETE_JOB=/api/job/deletejob
-VITE_UPDATE_JOB=/employer/updatejobs
-```
-
-## Run locally
-
-Open two terminals:
-
-```bash
-# API
-cd backend
-npm run dev
-```
-
-```bash
-# UI
-cd frontend
-npm run dev
-```
-
-- Frontend: http://localhost:5173  
-- Backend: http://localhost:5000  
-
-You should see `Server is running on port 5000` and `MongoDB Connect: ...` in the API terminal.
-
-## API overview
-
-### Auth — `/api/auth`
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/register` | Public | Create account |
-| POST | `/login` | Public | Login + set cookie |
-| POST | `/logout` | Cookie | Clear session |
-| GET | `/profile` | Cookie | Current user |
-| PUT | `/profilecompleted` | Cookie | Complete profile |
-
-### Jobs — `/api/job`
-
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| GET | `/getalljobs` | Public | List active jobs |
-| GET | `/getjobsbyid/:id` | Public | Job detail |
-| POST | `/createjob` | Employer | Create job |
-| GET | `/getmyjobs` | Employer | Employer’s jobs |
-| PATCH | `/updatejob/:id` | Employer | Update job |
-| DELETE | `/deletejob/:id` | Employer | Delete job |
-| PATCH | `/togglejobstatus/:id` | — | Toggle active/closed |
-
-## Roles & flows
-
-1. **Register** → **Login**
-2. Complete profile (`/profilecompleted`) — choose **jobseeker** or **employer**
-3. Job seekers → browse `/jobspage`
-4. Employers → dashboard `/employer` (post / manage jobs)
-
-Session restore: on load, the frontend calls `/api/auth/profile` with `credentials: "include"`.
-
-## Deploy (Vercel)
-
-`vercel.json` builds the Vite app and rewrites `/api/*` → serverless Express (`api/index.ts`). Keep frontend API helpers as **relative** `/api/...` paths so cookies stay first-party on the same host.
-
-### Required Vercel env vars
-
-| Variable | Where | Value |
+| | Job seeker | Employer |
 | --- | --- | --- |
-| `MONGO_URI` | Vercel project | Atlas connection string (`devhunt` DB) |
-| `JWT_TOKEN` | Vercel project | Strong secret for signing auth cookies |
-| `CLIENT_URL` | Vercel project | Production site origin, e.g. `https://your-app.vercel.app` (comma-separate extras) |
-| `NODE_ENV` | Vercel project | `production` (or rely on `VERCEL=1`) |
+| **Main goal** | Find a job and apply | Fill a position |
+| **Home page** | Job search | Employer dashboard |
+| **Key actions** | Search, filter, save, apply, withdraw | Post, edit, open/close, review applicants |
+| **Keeps track of** | Saved jobs, application status | Listings, applicants, hiring statistics |
 
-Optional:
+## How it works
 
-| Variable | Purpose |
-| --- | --- |
-| `COOKIE_SAMESITE` | Default `lax` (correct for same-origin `/api` rewrites). Set `none` only if the API is on a **different** site than the UI. |
-| `VITE_*` | Usually unnecessary on Vercel if you use relative defaults from `frontend/.env.example`. |
+### 1. Sign up and set up a profile
+Users register with a username, email and password, and choose whether they are a **job seeker** or an **employer**. The account type is fixed after sign-up, so a job seeker can't turn into an employer later or the other way around.
 
-### Cookie settings (auth)
+A three-step profile wizard then collects the details the other side will see: name, location, title, skills, experience, a short bio and links. Employers also add their company name. Users who haven't finished their profile are sent back to the wizard before they can use the rest of the app.
 
-| Option | Production (Vercel rewrite) | Local |
+### 2. Job seekers find and apply
+- **Search and filter.** Search by keyword (title, company, skills) and by location, filter by job type, category and work type (remote, onsite or hybrid), and sort by newest or highest salary. Results load page by page.
+- **Save for later.** Bookmark any job and come back to it from the **Saved** page.
+- **Apply.** Send an application with an optional cover letter. You can apply to each job only once, and closed or expired jobs don't accept applications.
+- **Track.** The **Applications** page shows the status of every application: *pending*, *reviewed*, *accepted* or *rejected*. Applications that are still pending can be withdrawn.
+
+### 3. Employers post and hire
+- **Post jobs.** Add the title, company, location, work type, salary range and currency, skills, description, responsibilities, requirements and an expiry date.
+- **Manage listings.** Edit a job, open or close it with one switch, or delete it. A job stops accepting applications when it is closed or when its expiry date passes.
+- **Review applicants.** See each applicant's contact details, skills, experience, bio, links and cover letter. Filter applicants by status and update their status as hiring moves forward.
+- **Statistics.** See counts of open, closed and expired jobs, applications broken down by status, and which jobs attract the most applicants.
+
+### 4. Everyone stays informed
+A notification bell shows updates as they happen:
+
+- an employer is told when **someone applies** to one of their jobs
+- a job seeker is told when **their application status changes**
+- job seekers with active applications are told when **a job they applied to is closed**
+
+Clicking a notification goes straight to the related page. The bell checks for updates every minute while the tab is open.
+
+### Behind the scenes
+- **Sessions.** After login, the server sets a secure, HTTP-only cookie holding a signed token (JWT). Page scripts can't read this cookie, which protects the session from cross-site scripting attacks. Sessions last 7 days.
+- **Permissions.** Every request is checked on the server. Only employers can post or manage jobs, and only the owner of a job can see its applicants. Only job seekers can save jobs and apply.
+- **Data safety.** The server only accepts known fields with the right types. It escapes search text, validates emails and profile links, hashes passwords with bcrypt and limits repeated login attempts.
+- **Clean-up.** Deleting a job also removes its applications, its notifications and every saved copy of it. Old notifications expire on their own after 90 days.
+- **One deployment.** The React app and the API are served from the same domain on Vercel, with the API running as a serverless function. This keeps cookies first-party and needs no separate API host.
+
+## Tech stack
+
+| Area | Technology | Used for |
 | --- | --- | --- |
-| `httpOnly` | `true` | `true` |
-| `sameSite` | `lax` | `lax` |
-| `secure` | `true` (`NODE_ENV=production` or `VERCEL=1`) | `false` |
-| `path` | `/` | `/` |
-| `maxAge` | 7 days | 7 days |
+| **Frontend** | [React 19](https://react.dev) + [TypeScript](https://www.typescriptlang.org) | The user interface, written with type checking |
+| | [Vite](https://vite.dev) | Dev server and production build (pages load in separate chunks for speed) |
+| | [Tailwind CSS v4](https://tailwindcss.com) | Styling with a small set of design colours and fonts |
+| | [React Router 7](https://reactrouter.com) | Pages, protected routes and role-based redirects |
+| | [Axios](https://axios-http.com) | Calling the API, with cookies included |
+| | react-icons, lottie-react, react-phone-input-2, world-currencies | Icons, loading animation, phone number input, currency list |
+| **Backend** | [Node.js](https://nodejs.org) + [Express 5](https://expressjs.com) + TypeScript | The REST API |
+| | [Mongoose](https://mongoosejs.com) | Data models, validation and queries |
+| | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) + cookie-parser | Signed login sessions in HTTP-only cookies |
+| | [bcrypt](https://github.com/kelektiv/node.bcrypt.js) | Password hashing |
+| | [helmet](https://helmetjs.github.io) + cors | Security headers and allowed origins |
+| **Database** | [MongoDB Atlas](https://www.mongodb.com/atlas) | Users, jobs, applications and notifications |
+| **Hosting** | [Vercel](https://vercel.com) | The static frontend, plus the Express API as a serverless function |
+| **Quality** | ESLint, TypeScript strict mode | Catching mistakes before they ship |
 
-Use `credentials: "include"` / `withCredentials: true` on auth requests. Do not put the JWT in localStorage.
+## Getting started
 
-## Scripts
+**You'll need:** Node.js 18+, npm, and a MongoDB Atlas cluster (or a local MongoDB).
 
-| Location | Command | Purpose |
-| --- | --- | --- |
-| `backend` | `npm run dev` | API with nodemon |
-| `backend` | `npm run build` | Compile TypeScript |
-| `frontend` | `npm run dev` | Vite dev server |
-| `frontend` | `npm run build` | Production build |
-| root | `npm run dev:frontend` / `dev:backend` | Convenience wrappers |
+1. **Install dependencies**
+
+   ```bash
+   cd backend && npm install
+   cd ../frontend && npm install
+   ```
+
+2. **Configure the backend.** Create `backend/.env`:
+
+   ```env
+   PORT=5000
+   MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/devhunt?retryWrites=true&w=majority
+   JWT_TOKEN=<a long random secret>
+   CLIENT_URL=http://localhost:5173
+   NODE_ENV=development
+   # Optional, if your network can't reach MongoDB (querySrv ECONNREFUSED):
+   # DNS_SERVERS=8.8.8.8,1.1.1.1
+   ```
+
+   In Atlas, allow your IP under **Network Access**. URL-encode special characters in the password, for example `$` becomes `%24`.
+
+   The frontend needs no `.env`. In development, Vite forwards `/api` requests to the backend.
+
+3. **Run both apps** in two terminals:
+
+   ```bash
+   cd backend && npm run dev     # API on http://localhost:5000
+   cd frontend && npm run dev    # App on http://localhost:5173
+   ```
+
+   When the API is ready, its terminal shows `MongoDB Connect: ...`.
+
+## Deployment
+
+The project deploys to **Vercel** as a single project: `vercel.json` builds the frontend and sends `/api/*` requests to the Express app.
+
+In the Vercel project settings, set these environment variables:
+- `MONGO_URI`
+- `JWT_TOKEN`
+- `CLIENT_URL`, your site's address, for example `https://your-app.vercel.app`
+- `NODE_ENV=production`
+
+To let preview deployments call the API, also set `VERCEL_PREVIEW_PREFIX` to your project's URL prefix.
 
 ## License
 

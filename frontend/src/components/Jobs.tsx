@@ -373,7 +373,7 @@ const JobPage = () => {
                                                 type="button"
                                                 onClick={loadMore}
                                                 disabled={loadingMore}
-                                                className="inline-flex min-w-40 items-center justify-center rounded-lg border border-[#0E7C7B]/35 bg-[#E7F4F3] px-5 py-2.5 text-sm font-semibold text-[#0E7C7B] transition-colors hover:bg-accent hover:text-white cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                                                className="inline-flex min-w-40 items-center justify-center rounded-lg border border-accent/35 bg-accent-soft px-5 py-2.5 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white cursor-pointer disabled:cursor-wait disabled:opacity-70"
                                             >
                                                 {loadingMore
                                                     ? "Loading…"

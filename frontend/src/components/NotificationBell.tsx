@@ -16,6 +16,11 @@ type Notification = {
 
 const POLL_MS = 60_000;
 
+const fetchNotifications = async () => {
+    const res = await axios.get(API.notifications, { withCredentials: true });
+    return res.data as { notifications?: Notification[]; unreadCount?: number };
+};
+
 const timeAgo = (iso: string) => {
     const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (s < 60) return "just now";
@@ -36,15 +41,20 @@ const NotificationBell = ({ align = "right" }: { align?: "left" | "right" }) => 
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
-    const load = useCallback(async () => {
-        try {
-            const res = await axios.get(API.notifications, { withCredentials: true });
-            setItems(res.data.notifications || []);
-            setUnread(res.data.unreadCount || 0);
-        } catch {
-            /* silent: the bell is non-critical */
-        }
+    const apply = useCallback((data: { notifications?: Notification[]; unreadCount?: number }) => {
+        setItems(data.notifications || []);
+        setUnread(data.unreadCount || 0);
     }, []);
+
+    const load = useCallback(
+        () =>
+            fetchNotifications()
+                .then(apply)
+                .catch(() => {
+                    /* silent: the bell is non-critical */
+                }),
+        [apply]
+    );
 
     useEffect(() => {
         if (!user) return;
@@ -115,7 +125,7 @@ const NotificationBell = ({ align = "right" }: { align?: "left" | "right" }) => 
 
             {open && (
                 <div
-                    className={`absolute top-11 z-[70] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-xl ${
+                    className={`absolute top-11 z-70 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-xl ${
                         align === "right" ? "right-0" : "left-0"
                     }`}
                 >

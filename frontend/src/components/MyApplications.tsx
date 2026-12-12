@@ -5,6 +5,7 @@ import { FiBriefcase, FiClock, FiArrowRight } from "react-icons/fi";
 import Navbar from "./Navbar";
 import { API } from "../config/api";
 import { useToast } from "../context/useToast";
+import ConfirmDialog from "./ConfirmDialog";
 
 type ApplicationJob = {
   _id: string;
@@ -46,6 +47,29 @@ const MyApplications = () => {
   const toast = useToast();
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
+  const [withdrawTarget, setWithdrawTarget] = useState<Application | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  const confirmWithdraw = async () => {
+    if (!withdrawTarget) return;
+    setWithdrawing(true);
+    try {
+      await axios.delete(`${API.updateApplicationStatus}/${withdrawTarget._id}`, {
+        withCredentials: true,
+      });
+      setApplications((prev) => prev.filter((a) => a._id !== withdrawTarget._id));
+      toast.success("Application withdrawn");
+      setWithdrawTarget(null);
+    } catch (err) {
+      toast.error(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : "Could not withdraw application"
+      );
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -144,31 +168,43 @@ const MyApplications = () => {
                 const company = job?.companyName || "Company unavailable";
 
                 return (
-                  <li key={app._id}>
+                  <li
+                    key={app._id}
+                    className="flex items-start justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm transition-all hover:border-accent/40 hover:shadow-md sm:px-5"
+                  >
                     <button
                       type="button"
                       disabled={!id}
                       onClick={() => id && navigate(`/jobdetail/${id}`)}
-                      className="group flex w-full items-start justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-4 text-left shadow-sm transition-all hover:border-accent/40 hover:shadow-md disabled:cursor-default disabled:opacity-70 sm:px-5 cursor-pointer"
+                      className="group min-w-0 flex-1 text-left disabled:cursor-default disabled:opacity-70 cursor-pointer"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-base font-semibold text-ink transition-colors group-hover:text-accent sm:text-lg">
-                          {title}
-                        </p>
-                        <p className="mt-1 truncate text-sm text-muted">{company}</p>
-                        <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
-                          <FiClock size={12} />
-                          Applied {formatDate(app.createdAt)}
-                        </p>
-                      </div>
+                      <p className="truncate font-display text-base font-semibold text-ink transition-colors group-hover:text-accent sm:text-lg">
+                        {title}
+                      </p>
+                      <p className="mt-1 truncate text-sm text-muted">{company}</p>
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
+                        <FiClock size={12} />
+                        Applied {formatDate(app.createdAt)}
+                      </p>
+                    </button>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
                       <span
-                        className={`shrink-0 rounded-md border px-2.5 py-1 text-[0.6875rem] font-semibold capitalize ${
+                        className={`rounded-md border px-2.5 py-1 text-[0.6875rem] font-semibold capitalize ${
                           statusStyles[app.status] || statusStyles.pending
                         }`}
                       >
                         {app.status}
                       </span>
-                    </button>
+                      {app.status === "pending" && (
+                        <button
+                          type="button"
+                          onClick={() => setWithdrawTarget(app)}
+                          className="text-xs font-medium text-muted underline-offset-2 transition-colors hover:text-warning hover:underline cursor-pointer"
+                        >
+                          Withdraw
+                        </button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -176,6 +212,24 @@ const MyApplications = () => {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!withdrawTarget}
+        title="Withdraw application?"
+        message={
+          <>
+            Your application for{" "}
+            <span className="font-medium text-ink">
+              {(typeof withdrawTarget?.job === "object" && withdrawTarget?.job?.jobTitle) || "this job"}
+            </span>{" "}
+            will be removed. You can apply again while the job is open.
+          </>
+        }
+        confirmLabel="Withdraw"
+        busy={withdrawing}
+        onConfirm={confirmWithdraw}
+        onCancel={() => setWithdrawTarget(null)}
+      />
     </>
   );
 };

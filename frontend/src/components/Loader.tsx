@@ -1,23 +1,22 @@
-import Lottie from "lottie-react";
-import lottie1 from "../images/lottie1.json";
+import { lazy, Suspense } from "react";
 
-interface Props {
-  message?: string;
-  className?: string; // ✅ add this
-}
+const LoaderAnimation = lazy(() => import("./LoaderAnimation"));
 
-const Loader: React.FC<Props> = () => {
-  return (
-    <div
-      className="fixed inset-0 bg-slate-800 flex flex-col items-center justify-center z-50"
-    >
-      <Lottie
-        animationData={lottie1}
-        loop={true}
-        className="w-40 h-40 sm:w-56 sm:h-56 md:w-72 md:h-72 lg:w-96 lg:h-96 xl:w-[420px] xl:h-[420px]"
-      />
-    </div>
-  );
-};
+const Spinner = () => (
+  <span className="size-10 animate-spin rounded-full border-4 border-accent-soft border-t-accent" />
+);
+
+/** Full-screen loading state shown while auth/profile data or a page chunk is loading. */
+const Loader = () => (
+  <div
+    role="status"
+    aria-label="Loading"
+    className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg"
+  >
+    <Suspense fallback={<Spinner />}>
+      <LoaderAnimation />
+    </Suspense>
+  </div>
+);
 
 export default Loader;
