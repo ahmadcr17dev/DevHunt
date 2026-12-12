@@ -2,7 +2,9 @@ import { Response } from "express";
 import mongoose from "mongoose";
 import ApplicationModel from "../models/ApplicationModel";
 import JobModel from "../models/JobModel";
+import UserModel from "../models/UserModel";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
+import { notify } from "./NotificationController";
 
 const paramId = (value: string | string[] | undefined): string =>
     Array.isArray(value) ? value[0] || "" : value || "";
@@ -51,6 +53,15 @@ const ApplyToJob = async (req: AuthRequest, res: Response) => {
             job: job._id,
             applicant: req.user._id,
             coverLetter: coverLetter || undefined,
+        });
+
+        const applicant = await UserModel.findById(req.user._id).select("fullname username");
+        await notify({
+            user: job.employer,
+            type: "new_applicant",
+            message: `${applicant?.fullname || applicant?.username || "Someone"} applied to ${job.jobTitle}`,
+            link: `/employer/jobs/${job._id}/applicants`,
+            job: job._id,
         });
 
         return res.status(201).json({
@@ -177,8 +188,25 @@ const UpdateApplicationStatus = async (req: AuthRequest, res: Response) => {
             });
         }
 
+        const previousStatus = application.status;
         application.status = status as (typeof allowed)[number];
         await application.save();
+
+        if (previousStatus !== application.status) {
+            const label: Record<string, string> = {
+                pending: "moved back to pending",
+                reviewed: "reviewed",
+                rejected: "not selected",
+                accepted: "accepted",
+            };
+            await notify({
+                user: application.applicant,
+                type: "status_changed",
+                message: `Your application for ${job.jobTitle} at ${job.companyName} was ${label[application.status]}`,
+                link: "/applications",
+                job: job._id,
+            });
+        }
 
         return res.status(200).json({
             success: true,

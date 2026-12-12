@@ -1,5 +1,5 @@
-import { NavLink, useNavigate, useLocation } from "react-router-dom"
-import logo from "../images/logo.png";
+import { useEffect, useState } from "react";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
     FiHome,
     FiPlusSquare,
@@ -8,151 +8,173 @@ import {
     FiLogOut,
     FiMenu,
     FiUser,
-} from "react-icons/fi"
-import { useState } from "react"
+    FiX,
+    FiSearch,
+} from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
+import NotificationBell from "./NotificationBell";
+import Button from "./Button";
 
 const navItems = [
     { name: "Overview", path: "/employer", icon: FiHome },
     { name: "Post a Job", path: "/employer/createjob", icon: FiPlusSquare },
-    { name: "Update Jobs", path: "/employer/updatejobs", icon: FiEdit },
+    { name: "Manage Jobs", path: "/employer/updatejobs", icon: FiEdit },
     { name: "Statistics", path: "/employer/statistics", icon: FiBarChart2 },
-    { name: "My Account", path: "/employer/myaccount", icon: FiUser }
-]
+    { name: "My Account", path: "/employer/myaccount", icon: FiUser },
+];
 
 const EmployerSidebar = () => {
     const [open, setOpen] = useState(false);
     const [showConfirmPanel, setShowConfirmPanel] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
-    const { logout } = useAuth();
+    const { user, logout } = useAuth();
 
-    const ConfirmLogOut = () => {
-        logout();
+    // Close the mobile drawer after navigating
+    useEffect(() => setOpen(false), [location.pathname]);
+
+    const confirmLogOut = async () => {
         setShowConfirmPanel(false);
+        await logout();
         navigate("/login", { replace: true });
-    }
+    };
 
-    const CancelLogOut = () => {
-        setShowConfirmPanel(false);
-    }
-
-    // Helper function to check if path is active
     const isActivePath = (path: string) => {
         if (path === "/employer") {
-            return location.pathname === "/employer"
+            return location.pathname === "/employer" || location.pathname === "/employer/getmyjobs";
         }
         return location.pathname === path || location.pathname.startsWith(path + "/");
     };
 
+    const brand = (
+        <NavLink
+            to="/"
+            className="font-display text-xl font-bold tracking-tight text-ink transition-colors hover:text-accent"
+        >
+            DevHunt
+        </NavLink>
+    );
+
     return (
         <>
-            {/* Mobile Toggle */}
-            <button
-                onClick={() => setOpen(true)}
-                className="md:hidden fixed top-4 left-4 z-50 text-white bg-slate-800 p-2 rounded-lg shadow-lg hover:bg-slate-700 transition-colors duration-200 hover:cursor-pointer"
-            >
-                <FiMenu size={24} />
-            </button>
+            {/* Mobile top bar */}
+            <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-border bg-surface/95 px-4 py-3 backdrop-blur-md md:hidden">
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    aria-label="Open menu"
+                    className="inline-flex items-center justify-center rounded-lg border border-border p-2 text-ink cursor-pointer"
+                >
+                    <FiMenu size={18} />
+                </button>
+                {brand}
+                <NotificationBell />
+            </div>
 
-            {/* Overlay */}
             {open && (
                 <div
                     onClick={() => setOpen(false)}
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden transition-opacity duration-300"
+                    className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-sm md:hidden"
+                    aria-hidden="true"
                 />
             )}
 
-            {/* Sidebar */}
             <aside
-                className={`fixed md:static z-50 h-screen w-64 bg-gradient-to-b from-slate-900 to-slate-800 border-r border-slate-700
-        transform transition-transform duration-300 ease-in-out
-        ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
+                className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-300 ease-in-out md:sticky md:top-0 md:h-dvh md:translate-x-0 ${
+                    open ? "translate-x-0" : "-translate-x-full"
+                }`}
             >
-                {/* Logo */}
-                <div className="flex items-center justify-between p-6 border-b border-slate-700">
-                    <a href="#" className="-m-1.5 p-1.5 flex items-center group transition-all duration-300 hover:scale-105">
-                        <img
-                            src={logo}
-                            alt="Logo"
-                            className="h-8 sm:h-9 md:h-10 w-auto transition-all duration-300 group-hover:drop-shadow-lg"
-                        />
-                    </a>
+                <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                    {brand}
+                    <div className="flex items-center gap-2">
+                        <div className="hidden md:block">
+                            <NotificationBell align="left" />
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setOpen(false)}
+                            aria-label="Close menu"
+                            className="rounded-lg p-1.5 text-muted hover:text-ink md:hidden cursor-pointer"
+                        >
+                            <FiX size={18} />
+                        </button>
+                    </div>
                 </div>
 
-                {/* Nav */}
-                <nav className="flex flex-col gap-2 p-4">
+                <div className="border-b border-border px-5 py-3">
+                    <p className="truncate text-sm font-semibold text-ink">
+                        {user?.companyName || user?.fullname || user?.username}
+                    </p>
+                    <p className="text-xs text-muted">Employer account</p>
+                </div>
+
+                <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
                     {navItems.map(({ name, path, icon: Icon }) => {
                         const active = isActivePath(path);
                         return (
                             <NavLink
                                 key={name}
                                 to={path}
-                                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 group
-                                ${active
-                                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30"
-                                        : "text-slate-300 hover:bg-slate-700/50 hover:text-white"
-                                    }`}
+                                className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+                                    active
+                                        ? "bg-accent-soft text-accent"
+                                        : "text-muted hover:bg-bg hover:text-ink"
+                                }`}
                             >
-                                <Icon size={20} className={`transition-transform duration-300 ${active ? "scale-110" : "group-hover:scale-110"}`} />
-                                <span className="font-medium">{name}</span>
+                                <Icon size={18} />
+                                {name}
                             </NavLink>
                         );
                     })}
+
+                    <NavLink
+                        to="/jobspage"
+                        className="mt-2 flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-bg hover:text-ink"
+                    >
+                        <FiSearch size={18} />
+                        Browse public jobs
+                    </NavLink>
                 </nav>
 
-                {/* Logout */}
-                <div className="absolute bottom-0 w-full p-4 border-t border-slate-700">
+                <div className="border-t border-border p-3">
                     <button
+                        type="button"
                         onClick={() => setShowConfirmPanel(true)}
-                        className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-all duration-300 group hover:cursor-pointer"
+                        className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-warning transition-colors hover:bg-warning/10 cursor-pointer"
                     >
-                        <FiLogOut size={20} className="group-hover:rotate-180 transition-transform duration-300" />
-                        <span className="font-medium">Logout</span>
+                        <FiLogOut size={18} />
+                        Logout
                     </button>
                 </div>
             </aside>
 
-            {/* Confirmation Panel */}
             {showConfirmPanel && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-4">
-                    <div className="bg-slate-800/90 backdrop-blur-xl border border-slate-700/50 rounded-3xl shadow-2xl p-8 w-full max-w-md text-center transform transition-all duration-300 scale-100 animate-in fade-in zoom-in duration-200">
-
-                        {/* Icon */}
-                        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-red-500/10 border-2 border-red-500/20 flex items-center justify-center backdrop-blur-sm">
-                            <FiLogOut className="w-10 h-10 text-red-400" />
-                        </div>
-
-                        {/* Title */}
-                        <h2 className="text-2xl font-bold mb-3 text-white">
-                            Are You Sure?
-                        </h2>
-
-                        {/* Subtitle */}
-                        <p className="text-lg text-slate-300 mb-8 leading-relaxed max-w-sm mx-auto">
-                            You will be logged out of your account.
-                        </p>
-
-                        {/* Buttons */}
-                        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                            <button
-                                onClick={ConfirmLogOut}
-                                className="flex-1 px-6 py-4 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-2xl font-semibold shadow-xl shadow-red-500/30 hover:from-red-700 hover:to-rose-700 hover:shadow-red-500/50 hover:-translate-y-1 transition-all duration-300 border border-red-500/20 hover:cursor-pointer"
-                            >
-                                Yes, Logout
-                            </button>
-                            <button
-                                onClick={CancelLogOut}
-                                className="flex-1 px-6 py-4 bg-slate-700/50 text-slate-300 rounded-2xl font-semibold border border-slate-600/50 hover:bg-slate-700 hover:text-white hover:border-slate-500/50 transition-all duration-300 hover:cursor-pointer backdrop-blur-sm"
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-lg"
+                    >
+                        <h2 className="font-display text-xl font-semibold text-ink">Sign Out?</h2>
+                        <p className="mt-2 text-sm text-muted">You will be logged out of your DevHunt account.</p>
+                        <div className="mt-6 flex gap-3">
+                            <Button type="button" variant="primary" className="flex-1" onClick={confirmLogOut}>
+                                Logout
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                className="flex-1"
+                                onClick={() => setShowConfirmPanel(false)}
                             >
                                 Cancel
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>
             )}
         </>
-    )
-}
+    );
+};
 
 export default EmployerSidebar;

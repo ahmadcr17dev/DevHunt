@@ -2,6 +2,8 @@ import { Response } from "express";
 import JobModel, { IJob } from "../models/JobModel";
 import ApplicationModel from "../models/ApplicationModel";
 import UserModel from "../models/UserModel";
+import NotificationModel from "../models/NotificationModel";
+import { notify } from "./NotificationController";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { asString, escapeRegex, firstString, isObjectId } from "../utils/sanitize";
 
@@ -232,6 +234,7 @@ const DeleteJob = async (req: AuthRequest, res: Response) => {
         await Promise.all([
             ApplicationModel.deleteMany({ job: job._id }),
             UserModel.updateMany({ savedJobs: job._id }, { $pull: { savedJobs: job._id } }),
+            NotificationModel.deleteMany({ job: job._id }),
         ]);
         return res.status(200).json({ success: true, message: "Job Deleted" });
     } catch (err) {
@@ -250,6 +253,20 @@ const ToggleJobStatus = async (req: AuthRequest, res: Response) => {
 
         job.status = job.status === "active" ? "closed" : "active";
         await job.save();
+
+        if (job.status === "closed") {
+            const pending = await ApplicationModel.find({ job: job._id, status: { $in: ["pending", "reviewed"] } })
+                .select("applicant");
+            await notify(
+                pending.map((a) => ({
+                    user: a.applicant,
+                    type: "job_closed" as const,
+                    message: `${job.jobTitle} at ${job.companyName} is no longer accepting applications`,
+                    link: `/jobdetail/${job._id}`,
+                    job: job._id,
+                }))
+            );
+        }
         return res.status(200).json({ success: true, message: `Job is now ${job.status}.`, job });
     } catch (err) {
         return HandleMongooseError(err, res);

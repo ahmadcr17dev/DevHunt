@@ -8,6 +8,7 @@ import ConnectDatabase from "./config/database";
 import UserRouter from "./routes/UserRoute";
 import JobRouter from "./routes/JobRoute";
 import ApplicationRouter from "./routes/ApplicationRoute";
+import NotificationRouter from "./routes/NotificationRoute";
 import RateLimit from "./middlewares/RateLimit";
 
 dotenv.config();
@@ -70,6 +71,7 @@ app.use("/api/auth/register", authLimiter);
 app.use("/api/auth", UserRouter);
 app.use("/api/job", JobRouter);
 app.use("/api/application", ApplicationRouter);
+app.use("/api/notifications", NotificationRouter);
 
 app.use("/api", (_req, res) => {
     res.status(404).json({ success: false, message: "Route not found" });
