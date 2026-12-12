@@ -1,10 +1,9 @@
-import dns from "node:dns";
 import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
-import ConnectDatabase from "./config/database";
+import ConnectDatabase, { isDatabaseConnected } from "./config/database";
 import UserRouter from "./routes/UserRoute";
 import JobRouter from "./routes/JobRoute";
 import ApplicationRouter from "./routes/ApplicationRoute";
@@ -13,12 +12,8 @@ import RateLimit from "./middlewares/RateLimit";
 
 dotenv.config();
 
-// Optional: some local networks fail to resolve mongodb+srv records.
-// Set DNS_SERVERS=8.8.8.8,1.1.1.1 in .env to override DNS for this process.
-if (process.env.DNS_SERVERS) {
-    dns.setServers(
-        process.env.DNS_SERVERS.split(",").map((s) => s.trim()).filter(Boolean)
-    );
+for (const key of ["MONGO_URI", "JWT_TOKEN"]) {
+    if (!process.env[key]) console.error(`Config error: ${key} is not set — login and data requests will fail.`);
 }
 
 const app = express();
@@ -58,10 +53,33 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
+// Start connecting as soon as the function boots (serverless cold start)
 void ConnectDatabase();
 
-app.get("/api/health", (_req, res) => {
-    res.status(200).json({ success: true, message: "DevHunt API is healthy" });
+app.get("/api/health", async (_req, res) => {
+    await ConnectDatabase();
+    const database = isDatabaseConnected() ? "connected" : "disconnected";
+    res.status(database === "connected" ? 200 : 503).json({
+        success: database === "connected",
+        message: database === "connected" ? "DevHunt API is healthy" : "Database is not reachable",
+        database,
+        config: {
+            MONGO_URI: Boolean(process.env.MONGO_URI),
+            JWT_TOKEN: Boolean(process.env.JWT_TOKEN),
+        },
+    });
+});
+
+// Every other API route needs the database: wait for it instead of failing on a cold start
+app.use("/api", async (_req, res, next) => {
+    if (!isDatabaseConnected()) await ConnectDatabase();
+    if (!isDatabaseConnected()) {
+        return res.status(503).json({
+            success: false,
+            message: "Service temporarily unavailable. Please try again in a moment.",
+        });
+    }
+    next();
 });
 
 const authLimiter = RateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
