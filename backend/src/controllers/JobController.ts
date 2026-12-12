@@ -1,6 +1,7 @@
 import { Response } from "express";
 import JobModel, { IJob } from "../models/JobModel";
 import ApplicationModel from "../models/ApplicationModel";
+import UserModel from "../models/UserModel";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { asString, escapeRegex, firstString, isObjectId } from "../utils/sanitize";
 
@@ -228,7 +229,10 @@ const DeleteJob = async (req: AuthRequest, res: Response) => {
         if (!job) {
             return res.status(404).json({ success: false, message: "Job not found or unauthorized" });
         }
-        await ApplicationModel.deleteMany({ job: job._id });
+        await Promise.all([
+            ApplicationModel.deleteMany({ job: job._id }),
+            UserModel.updateMany({ savedJobs: job._id }, { $pull: { savedJobs: job._id } }),
+        ]);
         return res.status(200).json({ success: true, message: "Job Deleted" });
     } catch (err) {
         return HandleMongooseError(err, res);
@@ -252,4 +256,71 @@ const ToggleJobStatus = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export { HandleMongooseError, CreateJob, GetAllJobs, GetMyJobs, GetJobsByID, UpdateJob, DeleteJob, ToggleJobStatus };
+const SaveJob = async (req: AuthRequest, res: Response) => {
+    try {
+        const id = firstString(req.params.id);
+        if (!isObjectId(id) || !(await JobModel.exists({ _id: id }))) {
+            return res.status(404).json({ success: false, message: "Job not found" });
+        }
+        const user = await UserModel.findByIdAndUpdate(
+            req.user!._id,
+            { $addToSet: { savedJobs: id } },
+            { new: true }
+        ).select("savedJobs");
+        return res.status(200).json({ success: true, message: "Job saved", savedJobs: user?.savedJobs ?? [] });
+    } catch (err) {
+        return HandleMongooseError(err, res);
+    }
+};
+
+const UnsaveJob = async (req: AuthRequest, res: Response) => {
+    try {
+        const id = firstString(req.params.id);
+        if (!isObjectId(id)) {
+            return res.status(404).json({ success: false, message: "Job not found" });
+        }
+        const user = await UserModel.findByIdAndUpdate(
+            req.user!._id,
+            { $pull: { savedJobs: id } },
+            { new: true }
+        ).select("savedJobs");
+        return res.status(200).json({ success: true, message: "Job removed from saved", savedJobs: user?.savedJobs ?? [] });
+    } catch (err) {
+        return HandleMongooseError(err, res);
+    }
+};
+
+const GetSavedJobs = async (req: AuthRequest, res: Response) => {
+    try {
+        const user = await UserModel.findById(req.user!._id).select("savedJobs");
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+        const jobs = await JobModel.find({ _id: { $in: user.savedJobs } })
+            .populate("employer", "username companyName")
+            .sort({ createdAt: -1 });
+
+        // Drop ids of jobs that were deleted since they were saved
+        if (jobs.length !== user.savedJobs.length) {
+            user.savedJobs = jobs.map((j) => j._id) as typeof user.savedJobs;
+            await user.save({ validateBeforeSave: false });
+        }
+
+        return res.status(200).json({ success: true, jobs });
+    } catch (err) {
+        return HandleMongooseError(err, res);
+    }
+};
+
+export {
+    HandleMongooseError,
+    CreateJob,
+    GetAllJobs,
+    GetMyJobs,
+    GetJobsByID,
+    UpdateJob,
+    DeleteJob,
+    ToggleJobStatus,
+    SaveJob,
+    UnsaveJob,
+    GetSavedJobs,
+};

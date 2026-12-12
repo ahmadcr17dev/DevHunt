@@ -21,6 +21,7 @@ interface IUser extends Document {
     portfolioUrl: string;
     companyName: string;
     isProfileCompleted: boolean;
+    savedJobs: mongoose.Types.ObjectId[];
 }
 
 const UserSchema = new Schema<IUser>(
@@ -113,6 +114,10 @@ const UserSchema = new Schema<IUser>(
         isProfileCompleted: {
             type: Boolean,
             default: false,
+        },
+        savedJobs: {
+            type: [{ type: Schema.Types.ObjectId, ref: "Job" }],
+            default: [],
         },
     },
     {

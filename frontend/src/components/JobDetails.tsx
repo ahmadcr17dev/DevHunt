@@ -14,47 +14,8 @@ import { API } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/useToast";
 import Button from "./Button";
-
-interface Job {
-    _id: string;
-    jobTitle: string;
-    companyName: string;
-    companyLocation: string;
-    jobLocation: string;
-    jobType:
-        | "Full Time"
-        | "Part Time"
-        | "Contract"
-        | "Internship"
-        | "Temporary"
-        | "Fresher";
-    jobLocationType: "Remote" | "Onsite" | "Hybrid";
-    jobCategory: string;
-    minSalary: number;
-    maxSalary: number;
-    salaryCurrency: string;
-    salaryType?: "Hourly" | "Monthly" | "Yearly";
-    expireAt: string;
-    jobSkills: string[];
-    status: "active" | "closed";
-    createdAt: string;
-    applicantsCount?: number;
-    jobDescription: string;
-    jobResponsibilities: string;
-    jobRequirements: string;
-}
-
-const formatSalary = (min: number, max: number, currency: string, type?: string) => {
-    const range = `${currency || ""} ${min.toLocaleString()}–${max.toLocaleString()}`.trim();
-    return type ? `${range} / ${type.toLowerCase()}` : range;
-};
-
-const formatDate = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-    });
+import SaveJobButton from "./SaveJobButton";
+import { formatDate, formatSalary, isJobOpen, type Job } from "../constants/job";
 
 const splitLines = (text?: string) =>
     (text || "")
@@ -141,7 +102,8 @@ const JobDetails = () => {
     }, [jobId, location.state]);
 
     useEffect(() => {
-        if (loadingUser || !user || !jobId) {
+        // Only job seekers have applications to check
+        if (loadingUser || !user || user.role !== "jobseeker" || !jobId) {
             setAlreadyApplied(false);
             setCheckingApplied(false);
             return;
@@ -299,6 +261,7 @@ const JobDetails = () => {
         );
     }
 
+    const jobOpen = isJobOpen(job);
     const responsibilities = splitLines(job.jobResponsibilities);
     const requirements = splitLines(job.jobRequirements);
 
@@ -361,7 +324,7 @@ const JobDetails = () => {
                                 {formatSalary(
                                     job.minSalary,
                                     job.maxSalary,
-                                    job.salaryCurrency,
+                                    job.salaryCurrency || "",
                                     job.salaryType
                                 )}
                             </p>
@@ -369,7 +332,11 @@ const JobDetails = () => {
 
                         {/* One CTA group */}
                         <div className="mt-8 flex flex-wrap items-center gap-3">
-                            {alreadyApplied ? (
+                            {user?.role === "employer" ? (
+                                <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
+                                    Signed in as an employer — switch to a job seeker account to apply.
+                                </p>
+                            ) : alreadyApplied ? (
                                 <button
                                     type="button"
                                     disabled
@@ -377,6 +344,12 @@ const JobDetails = () => {
                                 >
                                     Applied
                                 </button>
+                            ) : !jobOpen ? (
+                                <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-warning">
+                                    {job.status === "closed"
+                                        ? "This job is closed and no longer accepting applications."
+                                        : "This job has expired and is no longer accepting applications."}
+                                </p>
                             ) : (
                                 <button
                                     type="button"
@@ -387,6 +360,7 @@ const JobDetails = () => {
                                     Apply
                                 </button>
                             )}
+                            <SaveJobButton jobId={job._id} variant="button" />
                             <button
                                 type="button"
                                 onClick={() =>

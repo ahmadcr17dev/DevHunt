@@ -253,7 +253,6 @@ const ProfileCompleted = () => {
 
     setSubmitting(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { role: _role, ...payload } = formData; // role is locked server-side
       const { data } = await axios.put(API.profileCompleted, payload, {
         withCredentials: true,

@@ -17,6 +17,16 @@ const Navbar = () => {
     navigate("/login", { replace: true });
   };
 
+  const roleLinks =
+    user?.role === "employer"
+      ? [{ to: "/employer", label: "Dashboard" }]
+      : user
+        ? [
+            { to: "/applications", label: "Applications" },
+            { to: "/saved", label: "Saved" },
+          ]
+        : [];
+
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `text-sm font-medium transition-colors duration-200 ${
       isActive ? "text-accent" : "text-muted hover:text-ink"
@@ -40,9 +50,11 @@ const Navbar = () => {
 
             {user ? (
               <div className="flex items-center gap-4">
-                <NavLink to="/applications" className={linkClass}>
-                  Applications
-                </NavLink>
+                {roleLinks.map((l) => (
+                  <NavLink key={l.to} to={l.to} className={linkClass}>
+                    {l.label}
+                  </NavLink>
+                ))}
                 <NavLink
                   to="/profile"
                   className="flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-200 hover:text-ink"
@@ -99,13 +111,16 @@ const Navbar = () => {
               </NavLink>
               {user ? (
                 <>
-                  <NavLink
-                    to="/applications"
-                    className="text-sm font-medium text-muted"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Applications
-                  </NavLink>
+                  {roleLinks.map((l) => (
+                    <NavLink
+                      key={l.to}
+                      to={l.to}
+                      className="text-sm font-medium text-muted"
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      {l.label}
+                    </NavLink>
+                  ))}
                   <NavLink
                     to="/profile"
                     className="text-sm font-medium text-muted"

@@ -5,7 +5,6 @@ import Register from "./components/Register";
 import ProfileCompleted from "./components/ProfileCompleted";
 import Profile from "./components/Profile";
 import ProtectedRoute from "./components/ProtectedRoute";
-import EmployerProtectedRoute from "./components/EmployerProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
 import PostJob from "./components/PostJob";
 import JobsOverview from "./components/JobsOverview";
@@ -17,6 +16,7 @@ import JobDetails from "./components/JobDetails";
 import MyApplications from "./components/MyApplications";
 import JobApplicants from "./components/JobApplicants";
 import EmployerStatistics from "./components/EmployerStatistics";
+import SavedJobs from "./components/SavedJobs";
 
 const App = () => {
   return (
@@ -28,14 +28,23 @@ const App = () => {
       <Route path="/jobspage" element={<JobPage />} />
       <Route path="/jobdetail/:jobId" element={<JobDetails />} />
 
-      {/* Protected */}
+      {/* Signed in (profile wizard itself must stay reachable) */}
       <Route element={<ProtectedRoute />}>
         <Route path="/profilecompleted" element={<ProfileCompleted />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/applications" element={<MyApplications />} />
       </Route>
 
-      <Route element={<EmployerProtectedRoute />}>
+      <Route element={<ProtectedRoute requireCompleteProfile />}>
+        <Route path="/profile" element={<Profile />} />
+      </Route>
+
+      {/* Job seekers */}
+      <Route element={<ProtectedRoute role="jobseeker" requireCompleteProfile />}>
+        <Route path="/applications" element={<MyApplications />} />
+        <Route path="/saved" element={<SavedJobs />} />
+      </Route>
+
+      {/* Employers */}
+      <Route element={<ProtectedRoute role="employer" requireCompleteProfile />}>
         <Route path="/employer" element={<DashboardPage />}>
           <Route index element={<JobsOverview />} />
           <Route path="getmyjobs" element={<JobsOverview />} />
