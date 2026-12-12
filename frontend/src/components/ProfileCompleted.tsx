@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
+import axios from "axios";
 import {
   FiArrowLeft,
   FiArrowRight,
@@ -252,14 +253,11 @@ const ProfileCompleted = () => {
 
     setSubmitting(true);
     try {
-      const response = await fetch(API.profileCompleted, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(formData),
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { role: _role, ...payload } = formData; // role is locked server-side
+      const { data } = await axios.put(API.profileCompleted, payload, {
+        withCredentials: true,
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Profile update failed");
 
       setUser(data.user);
       toast.success(data.message || "Profile completed successfully");
@@ -268,7 +266,11 @@ const ProfileCompleted = () => {
         else navigate("/jobspage");
       }, 900);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      toast.error(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : "Something went wrong"
+      );
     } finally {
       setSubmitting(false);
     }
@@ -462,34 +464,12 @@ const ProfileCompleted = () => {
             >
               {step === 1 && (
                 <>
-                  <div>
-                    <p className="mb-2 text-[0.6875rem] font-medium text-muted">Joining as</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(
-                        [
-                          { value: "jobseeker" as const, label: "Job Seeker" },
-                          { value: "employer" as const, label: "Employer" },
-                        ] as const
-                      ).map((opt) => {
-                        const on = formData.role === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() =>
-                              setFormData((prev) => ({ ...prev, role: opt.value }))
-                            }
-                            className={`border px-3 py-2.5 text-left text-xs font-semibold transition-all duration-200 ${
-                              on
-                                ? "border-ink bg-ink text-white"
-                                : "border-border/80 text-muted hover:border-ink/40 hover:text-ink"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="flex items-center gap-2 text-[0.6875rem] text-muted">
+                    <span>Account type</span>
+                    <span className="border border-ink bg-ink px-2.5 py-1 text-xs font-semibold text-white">
+                      {formData.role === "employer" ? "Employer" : "Job Seeker"}
+                    </span>
+                    <span>· chosen at sign-up</span>
                   </div>
 
                   <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
