@@ -477,7 +477,7 @@ const JobDetails = () => {
             </div>
 
             {showApplyModal && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
                     <div
                         role="dialog"
                         aria-modal="true"

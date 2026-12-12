@@ -1,17 +1,40 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
-import { FiArrowLeft, FiUsers } from "react-icons/fi";
+import {
+  FiArrowLeft,
+  FiUsers,
+  FiChevronDown,
+  FiMail,
+  FiPhone,
+  FiMapPin,
+  FiLinkedin,
+  FiGlobe,
+} from "react-icons/fi";
 import { API } from "../config/api";
 import { useToast } from "../context/useToast";
 import Button from "./Button";
+import { safeUrl } from "../utils/url";
 
 type Applicant = {
   _id: string;
   username?: string;
   fullname?: string;
   email?: string;
+  phone?: string;
+  location?: string;
+  jobTitle?: string;
+  domain?: string;
+  skills?: string;
+  bio?: string;
+  experienceYears?: string;
+  education?: string;
+  availability?: string;
+  workPreference?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
 };
+
 
 type Application = {
   _id: string;
@@ -35,7 +58,7 @@ const STATUSES: Application["status"][] = [
 ];
 
 const statusClass: Record<Application["status"], string> = {
-  pending: "border-[#0E7C7B]/30 bg-[#E7F4F3] text-[#0E7C7B]",
+  pending: "border-accent/30 bg-accent-soft text-accent",
   reviewed: "border-sky-200 bg-sky-50 text-sky-800",
   accepted: "border-emerald-200 bg-emerald-50 text-emerald-800",
   rejected: "border-amber-200 bg-amber-50 text-amber-900",
@@ -58,6 +81,15 @@ const JobApplicants = () => {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<Application["status"] | "all">("all");
+
+  const counts = STATUSES.reduce(
+    (acc, st) => ({ ...acc, [st]: applications.filter((a) => a.status === st).length }),
+    {} as Record<Application["status"], number>
+  );
+  const visible =
+    statusFilter === "all" ? applications : applications.filter((a) => a.status === statusFilter);
 
   useEffect(() => {
     if (!id) {
@@ -197,7 +229,7 @@ const JobApplicants = () => {
 
         {!loading && !error && applications.length === 0 && (
           <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E7F4F3] text-[#0E7C7B]">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
               <FiUsers size={22} />
             </div>
             <h2 className="font-display text-xl font-semibold text-ink">
@@ -210,9 +242,45 @@ const JobApplicants = () => {
         )}
 
         {!loading && !error && applications.length > 0 && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {(["all", ...STATUSES] as const).map((st) => {
+              const on = statusFilter === st;
+              const n = st === "all" ? applications.length : counts[st];
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors cursor-pointer ${
+                    on
+                      ? "border-accent bg-accent text-white"
+                      : "border-border bg-surface text-muted hover:border-accent/50 hover:text-ink"
+                  }`}
+                >
+                  {st} ({n})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!loading && !error && applications.length > 0 && visible.length === 0 && (
+          <p className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
+            No {statusFilter} applications.
+          </p>
+        )}
+
+        {!loading && !error && visible.length > 0 && (
           <ul className="space-y-3">
-            {applications.map((app) => {
+            {visible.map((app) => {
               const person = app.applicant;
+              const expanded = expandedId === app._id;
+              const linkedin = safeUrl(person?.linkedinUrl);
+              const portfolio = safeUrl(person?.portfolioUrl);
+              const skills = (person?.skills || "")
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean);
               return (
                 <li
                   key={app._id}
@@ -225,16 +293,28 @@ const JobApplicants = () => {
                       </p>
                       <p className="mt-0.5 text-sm text-muted">
                         @{person?.username || "unknown"}
-                        {person?.email ? ` · ${person.email}` : ""}
+                        {person?.jobTitle ? ` · ${person.jobTitle}` : ""}
                       </p>
                       <p className="mt-2 text-xs text-muted">
                         Applied {formatDate(app.createdAt)}
                       </p>
-                      {app.coverLetter && (
+                      {app.coverLetter && !expanded && (
                         <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-ink/80 sm:text-sm">
                           {app.coverLetter}
                         </p>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(expanded ? null : app._id)}
+                        aria-expanded={expanded}
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-hover cursor-pointer"
+                      >
+                        {expanded ? "Hide profile" : "View full profile"}
+                        <FiChevronDown
+                          size={14}
+                          className={`transition-transform ${expanded ? "rotate-180" : ""}`}
+                        />
+                      </button>
                     </div>
 
                     <div className="flex shrink-0 flex-col gap-2 sm:items-end">
@@ -256,7 +336,7 @@ const JobApplicants = () => {
                               e.target.value as Application["status"]
                             )
                           }
-                          className="mt-1 block w-full min-w-[9rem] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent disabled:opacity-60"
+                          className="mt-1 block w-full min-w-36 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-accent disabled:opacity-60"
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -267,6 +347,89 @@ const JobApplicants = () => {
                       </label>
                     </div>
                   </div>
+
+                  {expanded && person && (
+                    <div className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+                      <div className="space-y-2 text-muted">
+                        {person.email && (
+                          <a href={`mailto:${person.email}`} className="flex items-center gap-2 hover:text-accent">
+                            <FiMail size={14} /> {person.email}
+                          </a>
+                        )}
+                        {person.phone && (
+                          <a href={`tel:${person.phone}`} className="flex items-center gap-2 hover:text-accent">
+                            <FiPhone size={14} /> {person.phone}
+                          </a>
+                        )}
+                        {person.location && (
+                          <p className="flex items-center gap-2">
+                            <FiMapPin size={14} /> {person.location}
+                          </p>
+                        )}
+                        {linkedin && (
+                          <a
+                            href={linkedin}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 hover:text-accent"
+                          >
+                            <FiLinkedin size={14} /> LinkedIn
+                          </a>
+                        )}
+                        {portfolio && (
+                          <a
+                            href={portfolio}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 hover:text-accent"
+                          >
+                            <FiGlobe size={14} /> Portfolio
+                          </a>
+                        )}
+                      </div>
+
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                        {[
+                          ["Domain", person.domain],
+                          ["Experience", person.experienceYears],
+                          ["Education", person.education],
+                          ["Availability", person.availability],
+                          ["Work preference", person.workPreference],
+                        ]
+                          .filter(([, v]) => v)
+                          .map(([k, v]) => (
+                            <div key={k}>
+                              <dt className="text-muted">{k}</dt>
+                              <dd className="font-medium text-ink">{v}</dd>
+                            </div>
+                          ))}
+                      </dl>
+
+                      {skills.length > 0 && (
+                        <div className="sm:col-span-2 flex flex-wrap gap-1.5">
+                          {skills.map((sk) => (
+                            <span key={sk} className="rounded-md bg-bg px-2 py-1 text-xs text-muted">
+                              {sk}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {person.bio && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted">About</p>
+                          <p className="mt-1 whitespace-pre-wrap text-ink/80">{person.bio}</p>
+                        </div>
+                      )}
+
+                      {app.coverLetter && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Cover letter</p>
+                          <p className="mt-1 whitespace-pre-wrap text-ink/80">{app.coverLetter}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}

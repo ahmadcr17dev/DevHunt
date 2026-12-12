@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
     FiHome,
@@ -30,9 +30,6 @@ const EmployerSidebar = () => {
     const location = useLocation();
     const { user, logout } = useAuth();
 
-    // Close the mobile drawer after navigating
-    useEffect(() => setOpen(false), [location.pathname]);
-
     const confirmLogOut = async () => {
         setShowConfirmPanel(false);
         await logout();
@@ -49,6 +46,7 @@ const EmployerSidebar = () => {
     const brand = (
         <NavLink
             to="/"
+            onClick={() => setOpen(false)}
             className="font-display text-xl font-bold tracking-tight text-ink transition-colors hover:text-accent"
         >
             DevHunt
@@ -115,6 +113,7 @@ const EmployerSidebar = () => {
                             <NavLink
                                 key={name}
                                 to={path}
+                                onClick={() => setOpen(false)}
                                 className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
                                     active
                                         ? "bg-accent-soft text-accent"
@@ -129,6 +128,7 @@ const EmployerSidebar = () => {
 
                     <NavLink
                         to="/jobspage"
+                        onClick={() => setOpen(false)}
                         className="mt-2 flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-bg hover:text-ink"
                     >
                         <FiSearch size={18} />
@@ -149,7 +149,7 @@ const EmployerSidebar = () => {
             </aside>
 
             {showConfirmPanel && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
                     <div
                         role="dialog"
                         aria-modal="true"

@@ -282,7 +282,7 @@ const ProfileCompleted = () => {
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-0 hero-atmosphere" />
         <div className="absolute inset-0 hero-grid opacity-40" />
-        <div className="hero-orb-a absolute -top-20 right-[-10%] size-72 bg-accent/20 blur-3xl sm:size-[28rem]" />
+        <div className="hero-orb-a absolute -top-20 right-[-10%] size-72 bg-accent/20 blur-3xl sm:size-112" />
         <div className="hero-orb-b absolute bottom-[-15%] left-[-8%] size-64 bg-accent-soft blur-3xl sm:size-96" />
         <svg
           className="absolute inset-0 hidden size-full opacity-70 lg:block"
@@ -361,7 +361,7 @@ const ProfileCompleted = () => {
         <div className="mt-6 grid flex-1 grid-cols-1 gap-8 lg:mt-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-start lg:gap-12 xl:gap-16">
           <aside className="profile-fade-2 order-2 lg:sticky lg:top-28 lg:order-1 lg:self-start">
             <div className="flex items-end gap-4">
-              <div className="profile-avatar flex size-16 shrink-0 items-center justify-center bg-ink font-display text-xl font-bold text-white sm:size-[4.75rem] sm:text-2xl">
+              <div className="profile-avatar flex size-16 shrink-0 items-center justify-center bg-ink font-display text-xl font-bold text-white sm:size-19 sm:text-2xl">
                 {initials}
               </div>
               <div className="min-w-0 pb-1">
@@ -523,9 +523,9 @@ const ProfileCompleted = () => {
                         onChange={(value) => setFormData({ ...formData, phone: value })}
                         inputProps={{ name: "phone", required: true }}
                         containerClass="w-full profile-phone"
-                        inputClass="!w-full !h-auto !rounded-none !border-0 !border-b !border-border/70 !bg-transparent !py-2.5 !pl-12 !text-xs !text-ink !shadow-none !outline-none focus:!border-accent sm:!py-3 sm:!text-[0.8125rem]"
-                        buttonClass="!rounded-none !border-0 !border-b !border-border/70 !bg-transparent hover:!bg-transparent"
-                        dropdownClass="!rounded-none !border-border !text-xs"
+                        inputClass="w-full! h-auto! rounded-none! border-0! border-b! border-border/70! bg-transparent! py-2.5! pl-12! text-xs! text-ink! shadow-none! outline-none! focus:border-accent! sm:py-3! sm:text-[0.8125rem]!"
+                        buttonClass="rounded-none! border-0! border-b! border-border/70! bg-transparent! hover:bg-transparent!"
+                        dropdownClass="rounded-none! border-border! text-xs!"
                       />
                     </div>
                   </div>

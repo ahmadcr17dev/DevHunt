@@ -189,6 +189,26 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
             });
         }
 
+        for (const field of ["linkedinUrl", "portfolioUrl"] as const) {
+            const value = update[field];
+            if (!value) continue;
+            const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+            let ok = false;
+            try {
+                const url = new URL(withScheme);
+                ok = (url.protocol === "http:" || url.protocol === "https:") && url.hostname.includes(".");
+            } catch {
+                ok = false;
+            }
+            if (!ok) {
+                return res.status(400).json({
+                    success: false,
+                    message: `${field === "linkedinUrl" ? "LinkedIn" : "Portfolio"} URL must be a valid web address`,
+                });
+            }
+            update[field] = withScheme;
+        }
+
         if (req.user.role === "employer" && !update.companyName) {
             return res.status(400).json({
                 success: false,

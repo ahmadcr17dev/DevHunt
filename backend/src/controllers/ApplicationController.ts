@@ -132,7 +132,7 @@ const GetJobApplicants = async (req: AuthRequest, res: Response) => {
         const applications = await ApplicationModel.find({ job: job._id })
             .populate(
                 "applicant",
-                "username fullname email phone location jobTitle skills domain bio linkedinUrl portfolioUrl"
+                "username fullname email phone location jobTitle skills domain bio linkedinUrl portfolioUrl experienceYears education availability workPreference"
             )
             .sort({ createdAt: -1 });
 

@@ -19,6 +19,7 @@ import { API } from "../config/api";
 import Navbar from "./Navbar";
 import Loader from "./Loader";
 import Button from "./Button";
+import { safeUrl } from "../utils/url";
 
 type ProfileUser = {
   _id: string;
@@ -82,7 +83,7 @@ const Profile = () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await axios.get(`${API.profile}?userId=${contextUser._id}`, {
+        const response = await axios.get(API.profile, {
           withCredentials: true,
         });
         if (!cancelled) setUser(response.data.user);
@@ -152,6 +153,9 @@ const Profile = () => {
   }
 
   if (!user) return <Loader />;
+
+  const linkedinHref = safeUrl(user.linkedinUrl);
+  const portfolioHref = safeUrl(user.portfolioUrl);
 
   return (
     <div className="relative min-h-dvh bg-bg">
@@ -341,15 +345,15 @@ const Profile = () => {
                 </p>
               </div>
 
-              {(user.linkedinUrl || user.portfolioUrl) && (
+              {(linkedinHref || portfolioHref) && (
                 <div className="mt-8 border-t border-border/60 pt-5">
                   <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
                     Links
                   </p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
-                    {user.linkedinUrl && (
+                    {linkedinHref && (
                       <a
-                        href={user.linkedinUrl}
+                        href={linkedinHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
@@ -359,9 +363,9 @@ const Profile = () => {
                         <FiExternalLink size={11} />
                       </a>
                     )}
-                    {user.portfolioUrl && (
+                    {portfolioHref && (
                       <a
-                        href={user.portfolioUrl}
+                        href={portfolioHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
@@ -380,7 +384,7 @@ const Profile = () => {
       </main>
 
       {showConfirmPanel && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
           <div
             role="dialog"
             aria-modal="true"
@@ -407,7 +411,7 @@ const Profile = () => {
                 type="button"
                 variant="primary"
                 size="md"
-                className="!bg-warning hover:!bg-warning/90"
+                className="bg-warning! hover:bg-warning/90!"
                 onClick={confirmLogout}
               >
                 Yes, log out
