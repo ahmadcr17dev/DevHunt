@@ -4,26 +4,41 @@ import bcrypt from "bcrypt";
 import Jwt from "jsonwebtoken";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { authCookieOptions, clearAuthCookieOptions } from "../utils/cookieOptions";
+import { asString, EMAIL_REGEX, isDuplicateKeyError } from "../utils/sanitize";
 
 const GENERIC_LOGIN_ERROR = "Invalid username or password";
+const ROLES = ["jobseeker", "employer"] as const;
+type Role = (typeof ROLES)[number];
 
 const register = async (req: Request, res: Response) => {
     try {
-        const { username, email, password, confirmPassword } = req.body;
+        const username = asString(req.body?.username);
+        const email = asString(req.body?.email)?.toLowerCase();
+        const password = typeof req.body?.password === "string" ? req.body.password : undefined;
+        const confirmPassword = req.body?.confirmPassword;
+        const roleInput = asString(req.body?.role) || "jobseeker";
 
         if (!username || !email || !password) {
             return res.status(400).json({ success: false, message: "All fields are required" });
+        }
+
+        if (!ROLES.includes(roleInput as Role)) {
+            return res.status(400).json({ success: false, message: "Role must be jobseeker or employer" });
         }
 
         if (confirmPassword !== undefined && password !== confirmPassword) {
             return res.status(400).json({ success: false, message: "Passwords do not match" });
         }
 
-        if (username.length < 7) {
+        if (username.length < 7 || username.length > 15) {
             return res.status(400).json({
                 success: false,
-                message: "Username must be at least 7 characters",
+                message: "Username must be 7-15 characters",
             });
+        }
+
+        if (!EMAIL_REGEX.test(email)) {
+            return res.status(400).json({ success: false, message: "Please enter a valid email" });
         }
 
         if (password.length < 8) {
@@ -33,24 +48,24 @@ const register = async (req: Request, res: Response) => {
             });
         }
 
-        const normalizedEmail = String(email).trim().toLowerCase();
-
-        const UsernameExists = await UserModel.findOne({ username });
-        if (UsernameExists) {
-            return res.status(400).json({ success: false, message: "Username already exists" });
+        const [usernameExists, emailExists] = await Promise.all([
+            UserModel.exists({ username }),
+            UserModel.exists({ email }),
+        ]);
+        if (usernameExists) {
+            return res.status(409).json({ success: false, message: "Username already exists" });
+        }
+        if (emailExists) {
+            return res.status(409).json({ success: false, message: "Email already exists" });
         }
 
-        const EmailExists = await UserModel.findOne({ email: normalizedEmail });
-        if (EmailExists) {
-            return res.status(400).json({ success: false, message: "Email already exists" });
-        }
-
-        const HashPassword = await bcrypt.hash(password, 10);
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         const user = await UserModel.create({
             username,
-            email: normalizedEmail,
-            password: HashPassword,
+            email,
+            password: hashedPassword,
+            role: roleInput as Role,
         });
 
         return res.status(201).json({
@@ -65,21 +80,25 @@ const register = async (req: Request, res: Response) => {
             },
         });
     } catch (error) {
-        console.log("Error", error);
+        if (isDuplicateKeyError(error)) {
+            return res.status(409).json({ success: false, message: "Username or email already exists" });
+        }
+        console.error("Register error:", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
 const login = async (req: Request, res: Response) => {
     try {
-        const { username, password } = req.body;
+        const username = asString(req.body?.username);
+        const password = typeof req.body?.password === "string" ? req.body.password : undefined;
 
         if (!username || !password) {
             return res.status(400).json({ success: false, message: "All fields are required" });
         }
 
         if (username.length < 7) {
-            return res.status(400).json({ success: false, message: GENERIC_LOGIN_ERROR });
+            return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
         const user = await UserModel.findOne({ username });
@@ -87,21 +106,16 @@ const login = async (req: Request, res: Response) => {
             return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
-        const MatchPassword = await bcrypt.compare(password, user.password);
-        if (!MatchPassword) {
+        const passwordMatches = await bcrypt.compare(password, user.password);
+        if (!passwordMatches) {
             return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
 
-        const token = Jwt.sign(
-            {
-                id: user._id,
-                role: user.role,
-            },
-            process.env.JWT_TOKEN!,
-            { expiresIn: "7d" }
-        );
+        const token = Jwt.sign({ id: user._id, role: user.role }, process.env.JWT_TOKEN!, {
+            expiresIn: "7d",
+        });
 
-        // Cookie-only auth — do not return the JWT in the response body
+        // Cookie-only auth — the JWT is never returned in the response body
         res.cookie("token", token, authCookieOptions);
 
         return res.status(200).json({
@@ -116,91 +130,78 @@ const login = async (req: Request, res: Response) => {
             },
         });
     } catch (error) {
-        console.log("Error", error);
+        console.error("Login error:", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
-const logout = async (req: Request, res: Response) => {
-    try {
-        res.clearCookie("token", clearAuthCookieOptions);
-        return res.status(200).json({ success: true, message: "Logout successful" });
-    } catch (error) {
-        console.log("Error", error);
-        return res.status(500).json({ success: false, message: "Internal Server Error" });
-    }
+/** Works without a valid token so an expired session can always be cleared. */
+const logout = async (_req: Request, res: Response) => {
+    res.clearCookie("token", clearAuthCookieOptions);
+    return res.status(200).json({ success: true, message: "Logout successful" });
 };
+
+const PROFILE_FIELDS = [
+    "username",
+    "fullname",
+    "phone",
+    "gender",
+    "location",
+    "domain",
+    "bio",
+    "jobTitle",
+    "experienceYears",
+    "skills",
+    "education",
+    "workPreference",
+    "availability",
+    "linkedinUrl",
+    "portfolioUrl",
+    "companyName",
+] as const;
 
 const ProfileCompleted = async (req: AuthRequest, res: Response) => {
     try {
-        const {
-            username,
-            fullname,
-            phone,
-            gender,
-            role,
-            location,
-            domain,
-            bio,
-            jobTitle,
-            experienceYears,
-            skills,
-            education,
-            workPreference,
-            availability,
-            linkedinUrl,
-            portfolioUrl,
-            companyName,
-        } = req.body;
-
         if (!req.user?._id) {
             return res.status(401).json({ success: false, message: "Unauthorized" });
         }
 
-        if (!fullname || !phone || !location || !domain || !bio || !role || !jobTitle || !skills) {
+        // Only string fields from the allowlist are accepted. `role` is intentionally
+        // not editable: it is chosen once at registration.
+        const update: Partial<Record<(typeof PROFILE_FIELDS)[number], string>> = {};
+        for (const field of PROFILE_FIELDS) {
+            const value = asString(req.body?.[field]);
+            if (value !== undefined) update[field] = value;
+        }
+
+        const { fullname, phone, location, domain, bio, jobTitle, skills } = update;
+        if (!fullname || !phone || !location || !domain || !bio || !jobTitle || !skills) {
             return res.status(400).json({
                 success: false,
                 message: "Please fill all required profile fields",
             });
         }
 
-        if (typeof bio === "string" && bio.trim().length < 100) {
+        if (bio.length < 100 || bio.length > 1500) {
             return res.status(400).json({
                 success: false,
-                message: "Bio must be at least 100 characters",
+                message: "Bio must be between 100 and 1500 characters",
             });
         }
 
-        if (role === "employer" && !String(companyName || "").trim()) {
+        if (req.user.role === "employer" && !update.companyName) {
             return res.status(400).json({
                 success: false,
                 message: "Company name is required for employer profiles",
             });
         }
 
+        if (!update.username) delete update.username;
+
         const user = await UserModel.findByIdAndUpdate(
             req.user._id,
-            {
-                username,
-                fullname,
-                phone,
-                gender,
-                role,
-                location,
-                domain,
-                bio,
-                jobTitle,
-                experienceYears,
-                skills,
-                education,
-                workPreference,
-                availability,
-                linkedinUrl,
-                portfolioUrl,
-                companyName,
-                isProfileCompleted: true,
-            },
-            { new: true }
+            { ...update, isProfileCompleted: true },
+            { new: true, runValidators: true }
         ).select("-password");
 
         if (!user) {
@@ -212,8 +213,16 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
             message: "Profile completed successfully",
             user,
         });
-    } catch (error) {
-        console.error("ProfileCompleted Error:", error);
+    } catch (error: unknown) {
+        if (isDuplicateKeyError(error)) {
+            return res.status(409).json({ success: false, message: "That username is already taken" });
+        }
+        if ((error as { name?: string })?.name === "ValidationError") {
+            const errors = Object.values((error as { errors: Record<string, { path: string; message: string }> }).errors)
+                .map((e) => ({ field: e.path, message: e.message }));
+            return res.status(400).json({ success: false, message: "Validation failed", errors });
+        }
+        console.error("ProfileCompleted error:", error);
         return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
@@ -230,20 +239,11 @@ const profileData = async (req: AuthRequest, res: Response) => {
             return res.status(404).json({ success: false, message: "User not found" });
         }
 
-        return res.status(200).json({
-            success: true,
-            user,
-        });
+        return res.status(200).json({ success: true, user });
     } catch (error) {
         console.error("Get profile error:", error);
-        return res.status(500).json({ success: false, message: "Internal server error" });
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
-export {
-    register,
-    login,
-    logout,
-    ProfileCompleted,
-    profileData,
-};
+export { register, login, logout, ProfileCompleted, profileData };

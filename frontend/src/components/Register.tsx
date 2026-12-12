@@ -1,7 +1,12 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import React, { useEffect, useState } from "react";
-import { useAuth } from "../context/AuthContext";
-import { FiArrowLeft, FiUser, FiLock, FiMail } from "react-icons/fi";
+import { useAuth, type Role } from "../context/AuthContext";
+import { FiArrowLeft, FiUser, FiLock, FiMail, FiSearch, FiBriefcase } from "react-icons/fi";
+
+const ROLE_OPTIONS = [
+  { value: "jobseeker" as const, label: "Job seeker", hint: "Find and apply to jobs", icon: FiSearch },
+  { value: "employer" as const, label: "Employer", hint: "Post jobs and hire", icon: FiBriefcase },
+];
 import FormField from "./FormFields";
 import Button from "./Button";
 
@@ -9,11 +14,18 @@ const Register = () => {
   const { register, ClearMessage } = useAuth();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    username: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    role: Role;
+  }>({
     username: "",
     email: "",
     password: "",
     confirmPassword: "",
+    role: "jobseeker",
   });
 
   useEffect(() => {
@@ -119,6 +131,40 @@ const Register = () => {
                 className="auth-fade-3 auth-form mt-4 flex flex-col gap-3 sm:mt-6 sm:gap-4 md:mt-7"
                 onSubmit={HandleSubmit}
               >
+                <fieldset>
+                  <legend className="mb-1.5 text-xs font-medium text-ink sm:text-sm">
+                    I&apos;m joining as
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                    {ROLE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
+                      const on = formData.role === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setFormData((prev) => ({ ...prev, role: value }))}
+                          className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                            on
+                              ? "border-accent bg-accent-soft/60 text-ink"
+                              : "border-border bg-surface text-muted hover:border-accent/50 hover:text-ink"
+                          }`}
+                        >
+                          <Icon className={`mt-0.5 shrink-0 ${on ? "text-accent" : ""}`} size={16} />
+                          <span>
+                            <span className="block text-xs font-semibold sm:text-sm">{label}</span>
+                            <span className="block text-[0.6875rem] text-muted">{hint}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[0.6875rem] text-muted">
+                    This can&apos;t be changed later.
+                  </p>
+                </fieldset>
+
                 <FormField
                   label="Username"
                   name="username"

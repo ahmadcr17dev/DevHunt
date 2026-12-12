@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { FiLogOut, FiUser, FiMenu, FiX } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
 import Button from "./Button";
+import NotificationBell from "./NotificationBell";
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -16,6 +17,16 @@ const Navbar = () => {
     setMobileOpen(false);
     navigate("/login", { replace: true });
   };
+
+  const roleLinks =
+    user?.role === "employer"
+      ? [{ to: "/employer", label: "Dashboard" }]
+      : user
+        ? [
+            { to: "/applications", label: "Applications" },
+            { to: "/saved", label: "Saved" },
+          ]
+        : [];
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `text-sm font-medium transition-colors duration-200 ${
@@ -40,9 +51,12 @@ const Navbar = () => {
 
             {user ? (
               <div className="flex items-center gap-4">
-                <NavLink to="/applications" className={linkClass}>
-                  Applications
-                </NavLink>
+                {roleLinks.map((l) => (
+                  <NavLink key={l.to} to={l.to} className={linkClass}>
+                    {l.label}
+                  </NavLink>
+                ))}
+                <NotificationBell />
                 <NavLink
                   to="/profile"
                   className="flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-200 hover:text-ink"
@@ -77,14 +91,17 @@ const Navbar = () => {
             )}
           </div>
 
+          <div className="flex items-center gap-2 md:hidden">
+          <NotificationBell />
           <button
             type="button"
-            className="inline-flex items-center justify-center rounded-lg border border-border p-2 text-ink md:hidden cursor-pointer"
+            className="inline-flex items-center justify-center rounded-lg border border-border p-2 text-ink cursor-pointer"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             onClick={() => setMobileOpen((v) => !v)}
           >
             {mobileOpen ? <FiX size={18} /> : <FiMenu size={18} />}
           </button>
+          </div>
         </nav>
 
         {mobileOpen && (
@@ -99,13 +116,16 @@ const Navbar = () => {
               </NavLink>
               {user ? (
                 <>
-                  <NavLink
-                    to="/applications"
-                    className="text-sm font-medium text-muted"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    Applications
-                  </NavLink>
+                  {roleLinks.map((l) => (
+                    <NavLink
+                      key={l.to}
+                      to={l.to}
+                      className="text-sm font-medium text-muted"
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      {l.label}
+                    </NavLink>
+                  ))}
                   <NavLink
                     to="/profile"
                     className="text-sm font-medium text-muted"

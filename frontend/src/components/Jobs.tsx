@@ -2,41 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { API } from "../config/api";
-import {
-    FiSearch,
-    FiMapPin,
-    FiBriefcase,
-    FiFilter,
-    FiClock,
-    FiX,
-} from "react-icons/fi";
+import { FiSearch, FiMapPin, FiBriefcase, FiFilter, FiX } from "react-icons/fi";
 import Navbar from "./Navbar";
-
-interface Job {
-    _id: string;
-    jobTitle: string;
-    companyName: string;
-    companyLocation: string;
-    jobLocation: string;
-    jobType:
-        | "Full Time"
-        | "Part Time"
-        | "Contract"
-        | "Internship"
-        | "Temporary"
-        | "Fresher";
-    jobLocationType: "Remote" | "Onsite" | "Hybrid";
-    jobCategory: string;
-    minSalary: number;
-    maxSalary: number;
-    salaryCurrency: string;
-    salaryType: "Hourly" | "Monthly" | "Yearly";
-    expireAt: string;
-    jobSkills: string[];
-    status: "active" | "closed";
-    createdAt: string;
-    applicantsCount?: number;
-}
+import JobCard from "./JobCard";
+import { CATEGORIES, JOB_TYPES, LOCATION_TYPES, SORT_OPTIONS, type Job } from "../constants/job";
 
 type Filters = {
     search: string;
@@ -44,18 +13,8 @@ type Filters = {
     jobType: string;
     jobCategory: string;
     jobLocationType: string;
+    sort: string;
 };
-
-const CATEGORIES = [
-    "Information Technology",
-    "Design & Creative",
-    "Marketing & Sales",
-    "Business & Management",
-    "Finance & Admin",
-    "Healthcare",
-    "Education",
-    "Engineering",
-];
 
 const emptyFilters: Filters = {
     search: "",
@@ -63,6 +22,7 @@ const emptyFilters: Filters = {
     jobType: "",
     jobCategory: "",
     jobLocationType: "",
+    sort: "newest",
 };
 
 const PAGE_SIZE = 10;
@@ -88,12 +48,9 @@ const JobPage = () => {
                 }
 
                 const params = new URLSearchParams();
-                // Backend search covers title, company, and jobLocation
-                const searchValue = [active.search, active.location]
-                    .filter(Boolean)
-                    .join(" ")
-                    .trim();
-                if (searchValue) params.set("search", searchValue);
+                if (active.search.trim()) params.set("search", active.search.trim());
+                if (active.location.trim()) params.set("location", active.location.trim());
+                if (active.sort && active.sort !== "newest") params.set("sort", active.sort);
                 if (active.jobType) params.set("jobType", active.jobType);
                 if (active.jobLocationType) {
                     params.set("jobLocationType", active.jobLocationType);
@@ -255,12 +212,11 @@ const JobPage = () => {
                                             className={fieldClass}
                                         >
                                             <option value="">All types</option>
-                                            <option value="Full Time">Full Time</option>
-                                            <option value="Part Time">Part Time</option>
-                                            <option value="Contract">Contract</option>
-                                            <option value="Internship">Internship</option>
-                                            <option value="Temporary">Temporary</option>
-                                            <option value="Fresher">Fresher</option>
+                                            {JOB_TYPES.map((t) => (
+                                                <option key={t} value={t}>
+                                                    {t}
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
 
@@ -302,9 +258,11 @@ const JobPage = () => {
                                             className={fieldClass}
                                         >
                                             <option value="">All</option>
-                                            <option value="Remote">Remote</option>
-                                            <option value="Hybrid">Hybrid</option>
-                                            <option value="Onsite">Onsite</option>
+                                            {LOCATION_TYPES.map((t) => (
+                                                <option key={t} value={t}>
+                                                    {t}
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
 
@@ -374,13 +332,33 @@ const JobPage = () => {
                                 </div>
                             ) : (
                                 <div className="space-y-3">
-                                    <p className="text-sm text-muted">
-                                        Showing{" "}
-                                        <span className="font-medium text-ink">
-                                            {jobs.length}
-                                        </span>{" "}
-                                        of {total}
-                                    </p>
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <p className="text-sm text-muted">
+                                            Showing{" "}
+                                            <span className="font-medium text-ink">
+                                                {jobs.length}
+                                            </span>{" "}
+                                            of {total}
+                                        </p>
+                                        <label className="flex items-center gap-2 text-sm text-muted">
+                                            Sort by
+                                            <select
+                                                value={appliedFilters.sort}
+                                                onChange={(e) => {
+                                                    const sort = e.target.value;
+                                                    setFilters((prev) => ({ ...prev, sort }));
+                                                    setAppliedFilters((prev) => ({ ...prev, sort }));
+                                                }}
+                                                className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-accent"
+                                            >
+                                                {SORT_OPTIONS.map((o) => (
+                                                    <option key={o.value} value={o.value}>
+                                                        {o.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    </div>
                                     {jobs.map((job) => (
                                         <JobCard
                                             key={job._id}
@@ -416,108 +394,6 @@ const JobPage = () => {
                 </div>
             </div>
         </>
-    );
-};
-
-const formatSalary = (
-    min: number,
-    max: number,
-    currency: string,
-    salaryType: string
-) =>
-    `${currency} ${min.toLocaleString()}–${max.toLocaleString()} / ${salaryType.toLowerCase()}`;
-
-const formatPostedDate = (date: string) =>
-    new Date(date).toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-    });
-
-const JobCard = ({ job, onOpen }: { job: Job; onOpen: () => void }) => {
-    return (
-        <article
-            role="button"
-            tabIndex={0}
-            onClick={onOpen}
-            onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onOpen();
-                }
-            }}
-            className="group cursor-pointer rounded-2xl border border-border bg-surface p-5 transition-all duration-200 hover:border-accent/40 hover:shadow-[0_8px_24px_rgba(14,124,123,0.08)] sm:p-6"
-        >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <h3 className="font-display text-lg font-semibold text-ink transition-colors group-hover:text-accent">
-                            {job.jobTitle}
-                        </h3>
-                        <span className="rounded-md border border-border bg-bg px-2 py-0.5 text-xs font-medium text-muted">
-                            {job.jobType}
-                        </span>
-                    </div>
-
-                    <p className="text-sm font-medium text-ink/80">{job.companyName}</p>
-
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
-                        <span className="inline-flex items-center gap-1">
-                            <FiMapPin size={12} />
-                            {job.jobLocation}
-                        </span>
-                        <span className="rounded-md border border-accent/20 bg-accent-soft px-2 py-0.5 font-medium text-accent">
-                            {job.jobLocationType}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                            <FiClock size={12} />
-                            {formatPostedDate(job.createdAt)}
-                        </span>
-                        {job.jobCategory && <span>{job.jobCategory}</span>}
-                    </div>
-
-                    {(job.minSalary > 0 || job.maxSalary > 0) && (
-                        <p className="mt-3 text-sm font-semibold text-success">
-                            {formatSalary(
-                                job.minSalary,
-                                job.maxSalary,
-                                job.salaryCurrency || "",
-                                job.salaryType
-                            )}
-                        </p>
-                    )}
-
-                    {job.jobSkills?.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                            {job.jobSkills.slice(0, 4).map((skill) => (
-                                <span
-                                    key={skill}
-                                    className="rounded-md bg-bg px-2 py-1 text-xs text-muted"
-                                >
-                                    {skill}
-                                </span>
-                            ))}
-                            {job.jobSkills.length > 4 && (
-                                <span className="text-xs text-muted">
-                                    +{job.jobSkills.length - 4}
-                                </span>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onOpen();
-                    }}
-                    className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover cursor-pointer"
-                >
-                    View job
-                </button>
-            </div>
-        </article>
     );
 };
 

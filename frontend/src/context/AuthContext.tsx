@@ -27,11 +27,14 @@ interface User {
   savedJobs?: string[];
 }
 
+export type Role = "jobseeker" | "employer";
+
 interface RegisterData {
   username: string;
   email: string;
   password: string;
   confirmPassword?: string;
+  role: Role;
 }
 
 interface LoginData {
@@ -79,6 +82,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     email,
     password,
     confirmPassword,
+    role,
   }: RegisterData) => {
     setError(null);
     setSuccess(null);
@@ -93,7 +97,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       const response = await axios.post(
         API.register,
-        { username, email, password, confirmPassword },
+        { username, email, password, confirmPassword, role },
         { withCredentials: true }
       );
       const message = response.data.message || "Registration successful";
@@ -175,6 +179,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {
