@@ -5,10 +5,28 @@ import Jwt from "jsonwebtoken";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { authCookieOptions, clearAuthCookieOptions } from "../utils/cookieOptions";
 import { asString, EMAIL_REGEX, isDuplicateKeyError } from "../utils/sanitize";
+import { deleteUserCascade } from "../utils/cascade";
+import { isITCategory } from "../constants/categories";
 
 const GENERIC_LOGIN_ERROR = "Invalid username or password";
 const ROLES = ["jobseeker", "employer"] as const;
 type Role = (typeof ROLES)[number];
+
+/** bcrypt only uses the first 72 bytes, so longer passwords would be silently truncated. */
+const passwordLengthError = (password: string): string | undefined => {
+    if (password.length < 8) return "Password must be at least 8 characters";
+    if (Buffer.byteLength(password, "utf8") > 72) return "Password must be at most 72 characters";
+    return undefined;
+};
+
+/** A user document as the client may see it: everything except secrets. */
+const toPublicUser = (user: { toObject(): unknown }) => {
+    const { password: _password, passwordChangedAt: _changedAt, __v: _v, ...rest } = user.toObject() as Record<
+        string,
+        unknown
+    >;
+    return rest;
+};
 
 const register = async (req: Request, res: Response) => {
     try {
@@ -41,11 +59,9 @@ const register = async (req: Request, res: Response) => {
             return res.status(400).json({ success: false, message: "Please enter a valid email" });
         }
 
-        if (password.length < 8) {
-            return res.status(400).json({
-                success: false,
-                message: "Password must be at least 8 characters",
-            });
+        const lengthError = passwordLengthError(password);
+        if (lengthError) {
+            return res.status(400).json({ success: false, message: lengthError });
         }
 
         const [usernameExists, emailExists] = await Promise.all([
@@ -118,16 +134,12 @@ const login = async (req: Request, res: Response) => {
         // Cookie-only auth — the JWT is never returned in the response body
         res.cookie("token", token, authCookieOptions);
 
+        // Same shape as GET /profile, so the app has the full profile (saved jobs,
+        // company, contact details) straight after login, without a page reload.
         return res.status(200).json({
             success: true,
             message: "Login successful",
-            user: {
-                _id: user._id,
-                username: user.username,
-                email: user.email,
-                role: user.role,
-                isProfileCompleted: user.isProfileCompleted,
-            },
+            user: toPublicUser(user),
         });
     } catch (error) {
         console.error("Login error:", error);
@@ -180,6 +192,10 @@ const ProfileCompleted = async (req: AuthRequest, res: Response) => {
                 success: false,
                 message: "Please fill all required profile fields",
             });
+        }
+
+        if (!isITCategory(domain)) {
+            return res.status(400).json({ success: false, message: "Choose an IT domain from the list" });
         }
 
         if (bio.length < 100 || bio.length > 1500) {
@@ -266,4 +282,74 @@ const profileData = async (req: AuthRequest, res: Response) => {
     }
 };
 
-export { register, login, logout, ProfileCompleted, profileData };
+/** Signed-in user changes their password. Every other session is signed out; this one stays signed in. */
+const changePassword = async (req: AuthRequest, res: Response) => {
+    try {
+        const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+        const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+        const confirmPassword = req.body?.confirmPassword;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ success: false, message: "Current and new password are required" });
+        }
+        if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+            return res.status(400).json({ success: false, message: "New passwords do not match" });
+        }
+        const lengthError = passwordLengthError(newPassword);
+        if (lengthError) return res.status(400).json({ success: false, message: lengthError });
+        if (newPassword === currentPassword) {
+            return res.status(400).json({ success: false, message: "New password must be different from the current one" });
+        }
+
+        const user = await UserModel.findById(req.user!._id);
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+        if (!(await bcrypt.compare(currentPassword, user.password))) {
+            return res.status(401).json({ success: false, message: "Current password is incorrect" });
+        }
+
+        // JWT "iat" has whole-second precision: truncate so the token issued below stays valid
+        const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+        user.password = await bcrypt.hash(newPassword, 10);
+        user.passwordChangedAt = changedAt;
+        await user.save({ validateBeforeSave: false });
+
+        const token = Jwt.sign({ id: user._id, role: user.role }, process.env.JWT_TOKEN!, { expiresIn: "7d" });
+        res.cookie("token", token, authCookieOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Password changed. Other devices have been signed out.",
+        });
+    } catch (error) {
+        console.error("changePassword error:", error);
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
+/** Permanently delete the signed-in account and everything that belongs to it. Requires the password. */
+const deleteAccount = async (req: AuthRequest, res: Response) => {
+    try {
+        const password = typeof req.body?.password === "string" ? req.body.password : "";
+        if (!password) {
+            return res.status(400).json({ success: false, message: "Enter your password to delete your account" });
+        }
+
+        const user = await UserModel.findById(req.user!._id);
+        if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+        if (!(await bcrypt.compare(password, user.password))) {
+            return res.status(401).json({ success: false, message: "Password is incorrect" });
+        }
+
+        await deleteUserCascade(user._id, user.role);
+        res.clearCookie("token", clearAuthCookieOptions);
+
+        return res.status(200).json({ success: true, message: "Your account has been deleted" });
+    } catch (error) {
+        console.error("deleteAccount error:", error);
+        return res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
+export { register, login, logout, ProfileCompleted, profileData, changePassword, deleteAccount };

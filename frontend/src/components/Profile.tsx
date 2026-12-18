@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, useNavigate, Navigate } from "react-router-dom";
 import {
   FiBriefcase,
@@ -19,6 +19,9 @@ import { API } from "../config/api";
 import Navbar from "./Navbar";
 import Loader from "./Loader";
 import Button from "./Button";
+import Footer from "./Footer";
+import ConfirmDialog from "./ConfirmDialog";
+import PageHeader from "./ui/PageHeader";
 import { safeUrl } from "../utils/url";
 
 type ProfileUser = {
@@ -53,12 +56,12 @@ const Field = ({
   value: string;
   icon?: typeof FiUser;
 }) => (
-  <div className="border-b border-border/60 py-3.5">
-    <div className="flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
-      {Icon && <Icon size={11} aria-hidden="true" />}
+  <div className="border-b border-border/70 py-3.5">
+    <dt className="flex items-center gap-1.5 text-xs font-medium text-muted">
+      {Icon && <Icon size={12} aria-hidden="true" />}
       {label}
-    </div>
-    <p className="mt-1.5 text-xs font-medium text-ink sm:text-[0.8125rem]">{value}</p>
+    </dt>
+    <dd className="mt-1 break-words text-sm font-medium text-ink">{value}</dd>
   </div>
 );
 
@@ -158,270 +161,200 @@ const Profile = () => {
   const portfolioHref = safeUrl(user.portfolioUrl);
 
   return (
-    <div className="relative min-h-dvh bg-bg">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-0 auth-atmosphere" />
-        <div className="absolute inset-0 auth-grid opacity-30" />
-        <div className="auth-orb-a absolute -top-24 right-[-8%] size-64 bg-accent/15 blur-3xl sm:size-96" />
-        <div className="auth-orb-b absolute bottom-[-12%] left-[-6%] size-56 bg-accent-soft blur-3xl sm:size-80" />
-      </div>
-
+    <div className="flex min-h-dvh flex-col bg-bg">
       <Navbar />
 
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pt-24 pb-12 sm:px-6 sm:pb-16 lg:px-8">
-        <header className="mb-8 sm:mb-10">
-          <p className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-accent">
-            Account
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="font-display text-2xl font-semibold text-ink sm:text-3xl md:text-4xl">
-                Your Profile
-              </h1>
-              <p className="mt-1.5 max-w-lg text-xs text-muted sm:text-[0.8125rem]">
-                How you appear to employers and teams on DevHunt.
-              </p>
+      <PageHeader
+        underNavbar
+        width="5xl"
+        eyebrow="Your profile"
+        title={user.fullname || user.username}
+        description={
+          <>
+            {user.jobTitle || "No title yet"}
+            {user.location ? ` · ${user.location}` : ""}. This is what employers see when you apply.
+          </>
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              leftIcon={<FiEdit2 size={14} aria-hidden="true" />}
+              onClick={() => navigate("/profilecompleted")}
+            >
+              Edit profile
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              leftIcon={<FiLogOut size={14} aria-hidden="true" />}
+              onClick={() => setShowConfirmPanel(true)}
+            >
+              Log out
+            </Button>
+          </>
+        }
+      />
+
+      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[18rem_1fr] lg:px-8">
+        {/* Identity */}
+        <aside className="rounded-2xl border border-border bg-surface p-6 shadow-card lg:sticky lg:top-24 lg:self-start">
+          <div className="flex items-center gap-4">
+            <div
+              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent-soft font-display text-xl font-semibold text-accent"
+              aria-hidden="true"
+            >
+              {initials}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                leftIcon={<FiEdit2 size={14} />}
-                onClick={() => navigate("/profilecompleted")}
-              >
-                Edit profile
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                leftIcon={<FiLogOut size={14} />}
-                onClick={() => setShowConfirmPanel(true)}
-              >
-                Log out
-              </Button>
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg font-semibold text-ink">{user.fullname || user.username}</p>
+              <p className="truncate text-sm text-muted">@{user.username}</p>
             </div>
           </div>
-        </header>
 
-        <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-12 xl:grid-cols-[280px_1fr]">
-          {/* Identity rail */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="flex items-end gap-4">
-              <div className="flex size-16 shrink-0 items-center justify-center bg-ink font-display text-xl font-bold text-white sm:size-20 sm:text-2xl">
-                {initials}
-              </div>
-              <div className="min-w-0 pb-0.5">
-                <p className="truncate font-display text-xl font-semibold text-ink sm:text-2xl">
-                  {user.fullname || user.username}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-muted">@{user.username}</p>
-              </div>
-            </div>
+          <span
+            className={`mt-5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              user.isProfileCompleted
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${user.isProfileCompleted ? "bg-emerald-500" : "bg-amber-500"}`}
+              aria-hidden="true"
+            />
+            {user.isProfileCompleted ? "Profile complete" : "Profile incomplete"}
+          </span>
 
-            <p className="mt-4 text-xs font-medium text-accent sm:text-[0.8125rem]">
-              {user.jobTitle || "No title set"}
-              {user.location ? ` · ${user.location}` : ""}
-            </p>
+          <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
+            {[
+              ["Role", user.role === "employer" ? "Employer" : "Job seeker"],
+              ["Domain", user.domain || "Not selected"],
+              ...(user.role === "employer" ? [["Company", user.companyName || "Not added"]] : []),
+              ["Work preference", user.workPreference || "Not set"],
+            ].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3">
+                <dt className="text-muted">{label}</dt>
+                <dd className="text-right font-medium text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
 
-            <div className="mt-5">
-              <span
-                className={`inline-flex items-center gap-2 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-wide ${
-                  user.isProfileCompleted
-                    ? "bg-accent-soft text-accent"
-                    : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                <span
-                  className={`size-1.5 ${
-                    user.isProfileCompleted ? "bg-accent" : "bg-amber-600"
-                  }`}
-                />
-                {user.isProfileCompleted ? "Complete" : "Incomplete"}
-              </span>
-            </div>
+          {!user.isProfileCompleted && (
+            <NavLink
+              to="/profilecompleted"
+              className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-white"
+            >
+              Finish setting up
+            </NavLink>
+          )}
+        </aside>
 
-            <dl className="mt-6 space-y-3 border-t border-border/60 pt-5 text-[0.6875rem] sm:text-xs">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Role</dt>
-                <dd className="font-medium capitalize text-ink">
-                  {user.role === "employer" ? "Employer" : "Job seeker"}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Domain</dt>
-                <dd className="text-right font-medium text-ink">{user.domain || "—"}</dd>
-              </div>
-              {user.role === "employer" && (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">Company</dt>
-                  <dd className="text-right font-medium text-ink">
-                    {user.companyName || "—"}
-                  </dd>
-                </div>
-              )}
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Preference</dt>
-                <dd className="font-medium text-ink">{user.workPreference || "—"}</dd>
-              </div>
+        <div className="min-w-0 space-y-6">
+          <Card title="Contact">
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              <Field label="Email" value={user.email} icon={FiMail} />
+              <Field label="Phone" value={user.phone ? `+${user.phone.replace(/^\+/, "")}` : "Not added"} icon={FiPhone} />
+              <Field label="Location" value={user.location || "Not added"} icon={FiMapPin} />
+              <Field
+                label="Gender"
+                value={
+                  user.gender === "custom"
+                    ? "Prefer not to say"
+                    : user.gender
+                      ? user.gender.charAt(0).toUpperCase() + user.gender.slice(1)
+                      : "Not added"
+                }
+                icon={FiUser}
+              />
+            </dl>
+          </Card>
+
+          <Card title="Professional">
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              <Field label="Title" value={user.jobTitle || "Not added"} icon={FiBriefcase} />
+              <Field label="Domain" value={user.domain || "Not selected"} />
+              <Field label="Experience" value={user.experienceYears || "Not added"} />
+              <Field label="Education" value={user.education || "Not added"} />
+              <Field label="Availability" value={user.availability || "Not added"} />
+              <Field label="Work preference" value={user.workPreference || "Not set"} />
             </dl>
 
-            {!user.isProfileCompleted && (
-              <NavLink
-                to="/profilecompleted"
-                className="mt-6 inline-flex text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
-              >
-                Finish setup →
-              </NavLink>
+            {skillList.length > 0 && (
+              <div className="mt-5">
+                <h3 className="text-xs font-semibold text-muted">Skills</h3>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {skillList.map((skill) => (
+                    <li key={skill} className="rounded-md border border-border bg-bg px-2 py-1 text-xs font-medium text-ink">
+                      {skill}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-          </aside>
+          </Card>
 
-          {/* Details */}
-          <section>
-            <div className="border-t border-border/70 lg:border-t-0 lg:border-l lg:pl-10 xl:pl-12">
-              <h2 className="font-display text-lg font-semibold text-ink sm:text-xl">
-                Contact & basics
-              </h2>
-              <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
-                <Field label="Email" value={user.email} icon={FiMail} />
-                <Field
-                  label="Phone"
-                  value={user.phone ? `+${user.phone}` : "Not provided"}
-                  icon={FiPhone}
-                />
-                <Field
-                  label="Location"
-                  value={user.location || "Not provided"}
-                  icon={FiMapPin}
-                />
-                <Field
-                  label="Gender"
-                  value={
-                    user.gender === "custom"
-                      ? "Prefer not to say"
-                      : user.gender
-                        ? user.gender.charAt(0).toUpperCase() + user.gender.slice(1)
-                        : "—"
-                  }
-                  icon={FiUser}
-                />
+          <Card title="About">
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink/80">
+              {user.bio || "No bio yet. A short summary of what you build and what you're looking for helps employers say yes."}
+            </p>
+
+            {(linkedinHref || portfolioHref) && (
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-5">
+                {linkedinHref && (
+                  <a
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-bg"
+                  >
+                    <FiLinkedin size={14} aria-hidden="true" />
+                    LinkedIn
+                    <FiExternalLink size={12} className="text-muted" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                )}
+                {portfolioHref && (
+                  <a
+                    href={portfolioHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-bg"
+                  >
+                    <FiGlobe size={14} aria-hidden="true" />
+                    Portfolio
+                    <FiExternalLink size={12} className="text-muted" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                )}
               </div>
-
-              <h2 className="mt-8 font-display text-lg font-semibold text-ink sm:text-xl">
-                Professional
-              </h2>
-              <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
-                <Field
-                  label="Title"
-                  value={user.jobTitle || "Not provided"}
-                  icon={FiBriefcase}
-                />
-                <Field label="Domain" value={user.domain || "Not selected"} />
-                <Field label="Experience" value={user.experienceYears || "—"} />
-                <Field label="Education" value={user.education || "—"} />
-                <Field label="Availability" value={user.availability || "—"} />
-                <Field label="Work preference" value={user.workPreference || "—"} />
-              </div>
-
-              {skillList.length > 0 && (
-                <div className="mt-6 border-t border-border/60 pt-5">
-                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                    Skills
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-ink sm:text-[0.8125rem]">
-                    {skillList.join("  ·  ")}
-                  </p>
-                </div>
-              )}
-
-              <div className="mt-8 border-t border-border/60 pt-5">
-                <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                  Bio
-                </p>
-                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-ink/90 sm:text-[0.8125rem]">
-                  {user.bio ||
-                    "No bio added yet. Add a short professional summary when you edit your profile."}
-                </p>
-              </div>
-
-              {(linkedinHref || portfolioHref) && (
-                <div className="mt-8 border-t border-border/60 pt-5">
-                  <p className="text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-muted">
-                    Links
-                  </p>
-                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
-                    {linkedinHref && (
-                      <a
-                        href={linkedinHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
-                      >
-                        <FiLinkedin size={14} />
-                        LinkedIn
-                        <FiExternalLink size={11} />
-                      </a>
-                    )}
-                    {portfolioHref && (
-                      <a
-                        href={portfolioHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
-                      >
-                        <FiGlobe size={14} />
-                        Portfolio
-                        <FiExternalLink size={11} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
+            )}
+          </Card>
         </div>
       </main>
 
-      {showConfirmPanel && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="logout-title"
-            className="w-full max-w-sm border border-border/70 bg-surface p-6 shadow-xl sm:p-7"
-          >
-            <div className="flex size-11 items-center justify-center bg-warning/10 text-warning">
-              <FiLogOut size={20} />
-            </div>
-            <h2
-              id="logout-title"
-              className="mt-4 font-display text-lg font-semibold text-ink sm:text-xl"
-            >
-              Log out?
-            </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted sm:text-[0.8125rem]">
-              You’ll need to sign in again to access your DevHunt account.
-            </p>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button type="button" variant="secondary" size="md" onClick={() => setShowConfirmPanel(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="bg-warning! hover:bg-warning/90!"
-                onClick={confirmLogout}
-              >
-                Yes, log out
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Footer />
+
+      <ConfirmDialog
+        open={showConfirmPanel}
+        title="Log out?"
+        message="You'll need to log in again to apply to jobs and see your applications."
+        confirmLabel="Log out"
+        onConfirm={confirmLogout}
+        onCancel={() => setShowConfirmPanel(false)}
+      />
     </div>
   );
 };
+
+const Card = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+    <h2 className="mb-2 font-display text-lg font-semibold text-ink">{title}</h2>
+    {children}
+  </section>
+);
 
 export default Profile;

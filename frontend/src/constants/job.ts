@@ -11,16 +11,33 @@ export const LOCATION_TYPES = ["Remote", "Onsite", "Hybrid"] as const;
 
 export const SALARY_TYPES = ["Hourly", "Monthly", "Yearly"] as const;
 
+/**
+ * DevHunt is for IT jobs only: these are the job categories and the profile domains.
+ * The API accepts nothing else. Keep in step with backend/src/constants/categories.ts.
+ */
 export const CATEGORIES = [
-    "Information Technology",
-    "Design & Creative",
-    "Marketing & Sales",
-    "Business & Management",
-    "Finance & Admin",
-    "Healthcare",
-    "Education",
-    "Engineering",
+    "Frontend Development",
+    "Backend Development",
+    "Full Stack Development",
+    "Mobile App Development",
+    "DevOps & Cloud",
+    "Data Science & AI",
+    "Data Engineering & Analytics",
+    "Cybersecurity",
+    "QA & Testing",
+    "UI/UX Design",
+    "Game Development",
+    "Embedded Systems & IoT",
+    "Database Administration",
+    "Networking & IT Support",
+    "IT Project Management",
 ] as const;
+
+export type Category = (typeof CATEGORIES)[number];
+
+/** False for anything else, including categories saved before the list was IT-only. */
+export const isCategory = (value: unknown): value is Category =>
+    typeof value === "string" && (CATEGORIES as readonly string[]).includes(value);
 
 export const SORT_OPTIONS = [
     { value: "newest", label: "Newest first" },
@@ -53,7 +70,7 @@ export interface Job {
     status: "active" | "closed";
     createdAt: string;
     updatedAt?: string;
-    employer?: string | { _id: string; username?: string; fullname?: string; companyName?: string };
+    employer?: string | { _id: string; fullname?: string; companyName?: string };
 }
 
 export const formatSalary = (min: number, max: number, currency: string, salaryType: string) =>

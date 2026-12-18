@@ -4,8 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import { API } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/useToast";
+import { FiBriefcase } from "react-icons/fi";
 import Button from "./Button";
 import JobForm from "./JobForm";
+import PageHeader from "./ui/PageHeader";
+import EmptyState from "./ui/EmptyState";
 import { jobToFormValues, type JobFormValues } from "../constants/jobForm";
 import type { Job } from "../constants/job";
 
@@ -51,35 +54,37 @@ const EditJob = () => {
 
     if (!id || status === "notfound") {
         return (
-            <div className="flex min-h-screen items-center justify-center bg-bg px-4">
-                <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center">
-                    <h1 className="font-display text-2xl font-semibold text-ink">Job Not Found</h1>
-                    <p className="mt-2 text-sm text-muted">This listing doesn&apos;t exist or you can&apos;t edit it.</p>
-                    <Button type="button" variant="primary" className="mt-6" onClick={() => navigate("/employer/updatejobs")}>
-                        Back to my jobs
-                    </Button>
+            <div className="mx-auto flex min-h-[80dvh] max-w-lg items-center px-4 py-10">
+                <div className="w-full">
+                    <EmptyState
+                        icon={FiBriefcase}
+                        title="Job not found"
+                        description="This listing doesn't exist, or it belongs to another employer."
+                        action={
+                            <Button type="button" variant="primary" onClick={() => navigate("/employer/updatejobs")}>
+                                Back to my jobs
+                            </Button>
+                        }
+                    />
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-bg px-4 py-8 sm:px-6">
-            <div className="mx-auto max-w-3xl">
-                <div className="mb-8">
-                    <p className="text-sm font-medium text-accent">Employer</p>
-                    <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                        Edit Job
-                    </h1>
-                    <p className="mt-2 text-sm text-muted">
-                        Changes are visible to job seekers immediately. Open or close the listing from Manage Jobs.
-                    </p>
-                </div>
-
+        <>
+            <PageHeader
+                width="3xl"
+                back={{ to: "/employer/updatejobs", label: "Manage jobs" }}
+                eyebrow="Listing"
+                title="Edit job"
+                description="Changes are visible to job seekers right away. Close or reopen the listing from Manage jobs."
+            />
+            <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
                 {status === "loading" || !initialValues ? (
-                    <div className="animate-pulse space-y-4">
-                        <div className="h-40 rounded-2xl bg-border/70" />
-                        <div className="h-40 rounded-2xl bg-border/70" />
+                    <div className="space-y-4" aria-hidden="true">
+                        <div className="h-48 animate-pulse rounded-2xl border border-border bg-surface" />
+                        <div className="h-48 animate-pulse rounded-2xl border border-border bg-surface" />
                     </div>
                 ) : (
                     <JobForm
@@ -92,7 +97,7 @@ const EditJob = () => {
                     />
                 )}
             </div>
-        </div>
+        </>
     );
 };
 

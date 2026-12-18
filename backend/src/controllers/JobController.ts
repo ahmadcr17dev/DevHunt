@@ -2,15 +2,17 @@ import { Response } from "express";
 import JobModel, { IJob } from "../models/JobModel";
 import ApplicationModel from "../models/ApplicationModel";
 import UserModel from "../models/UserModel";
-import NotificationModel from "../models/NotificationModel";
 import { notify } from "./NotificationController";
+import { deleteJobsCascade } from "../utils/cascade";
+import { isITCategory } from "../constants/categories";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { asString, escapeRegex, firstString, isObjectId } from "../utils/sanitize";
 
 const HandleMongooseError = (err: unknown, res: Response) => {
     const e = err as { name?: string; errors?: Record<string, { path: string; message: string }> };
     if (e?.name === "ValidationError" && e.errors) {
-        const errors = Object.values(e.errors).map((x) => ({ field: x.path, message: x.message }));
+        // "jobSkills.3" -> "jobSkills", so the form can show it under the right field
+        const errors = Object.values(e.errors).map((x) => ({ field: x.path.split(".")[0], message: x.message }));
         return res.status(400).json({ success: false, message: "Validation failed", errors });
     }
     if (e?.name === "CastError") {
@@ -19,6 +21,12 @@ const HandleMongooseError = (err: unknown, res: Response) => {
     console.error("Job controller error:", err);
     return res.status(500).json({ success: false, message: "Internal Server Error" });
 };
+
+/**
+ * Employer fields anyone may see on a public job. Never `username`: it is the
+ * login name, and publishing it would hand attackers half of every employer's credentials.
+ */
+const PUBLIC_EMPLOYER_FIELDS = "fullname companyName";
 
 /** Fields an employer may set on a job. `employer`, `status` and timestamps are server-controlled. */
 const STRING_FIELDS = [
@@ -45,6 +53,10 @@ const buildJobPayload = (body: unknown): { payload: JobPayload; error?: string }
     for (const field of STRING_FIELDS) {
         const value = asString(src[field]);
         if (value !== undefined) payload[field] = value;
+    }
+
+    if (payload.jobCategory !== undefined && !isITCategory(payload.jobCategory)) {
+        return { payload: {}, error: "Choose an IT job category from the list" };
     }
 
     if (src.jobSkills !== undefined) {
@@ -144,7 +156,7 @@ const GetAllJobs = async (req: AuthRequest, res: Response) => {
 
         const [jobs, total] = await Promise.all([
             JobModel.find(query)
-                .populate("employer", "username companyName")
+                .populate("employer", PUBLIC_EMPLOYER_FIELDS)
                 .sort(SORTS[sortKey] || SORTS.newest)
                 .skip(parsedSkip)
                 .limit(parsedLimit),
@@ -179,7 +191,7 @@ const GetJobsByID = async (req: AuthRequest, res: Response) => {
         if (!isObjectId(id)) {
             return res.status(404).json({ success: false, message: "Job not found" });
         }
-        const job = await JobModel.findById(id).populate("employer", "username fullname companyName");
+        const job = await JobModel.findById(id).populate("employer", PUBLIC_EMPLOYER_FIELDS);
         if (!job) {
             return res.status(404).json({ success: false, message: "Job not found" });
         }
@@ -227,15 +239,11 @@ const DeleteJob = async (req: AuthRequest, res: Response) => {
         if (!isObjectId(id)) {
             return res.status(404).json({ success: false, message: "Job not found or unauthorized" });
         }
-        const job = await JobModel.findOneAndDelete({ _id: id, employer: req.user!._id });
+        const job = await JobModel.findOne({ _id: id, employer: req.user!._id }).select("_id");
         if (!job) {
             return res.status(404).json({ success: false, message: "Job not found or unauthorized" });
         }
-        await Promise.all([
-            ApplicationModel.deleteMany({ job: job._id }),
-            UserModel.updateMany({ savedJobs: job._id }, { $pull: { savedJobs: job._id } }),
-            NotificationModel.deleteMany({ job: job._id }),
-        ]);
+        await deleteJobsCascade([job._id]);
         return res.status(200).json({ success: true, message: "Job Deleted" });
     } catch (err) {
         return HandleMongooseError(err, res);
@@ -313,7 +321,7 @@ const GetSavedJobs = async (req: AuthRequest, res: Response) => {
         if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
         const jobs = await JobModel.find({ _id: { $in: user.savedJobs } })
-            .populate("employer", "username companyName")
+            .populate("employer", PUBLIC_EMPLOYER_FIELDS)
             .sort({ createdAt: -1 });
 
         // Drop ids of jobs that were deleted since they were saved

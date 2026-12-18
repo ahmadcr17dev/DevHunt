@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { NavLink } from "react-router-dom";
 import { API } from "../config/api";
-import { useToast } from "../context/useToast";
+import { FiAlertCircle } from "react-icons/fi";
+import PageHeader from "./ui/PageHeader";
+import { APPLICATION_STATUS_META } from "../constants/status";
+import EmptyState from "./ui/EmptyState";
 
 type Stats = {
   jobs: { total: number; active: number; closed: number; expired: number };
@@ -32,12 +35,15 @@ const BarRow = ({
   max,
   total,
   to,
+  color = "bg-accent",
 }: {
   label: string;
   value: number;
   max: number;
   total: number;
   to?: string;
+  /** Bar colour; status rows reuse the status dot colours so meaning matches the badges */
+  color?: string;
 }) => {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   const width = max > 0 ? Math.max((value / max) * 100, value > 0 ? 2 : 0) : 0;
@@ -57,7 +63,7 @@ const BarRow = ({
       {name}
       <div className="h-3 w-full rounded-r-sm bg-bg">
         <div
-          className="h-3 rounded-r-sm bg-accent transition-[width] duration-500"
+          className={`h-3 rounded-r-sm ${color} transition-[width] duration-500`}
           style={{ width: `${width}%` }}
         />
       </div>
@@ -70,7 +76,6 @@ const BarRow = ({
 };
 
 const EmployerStatistics = () => {
-  const toast = useToast();
   const [stats, setStats] = useState<Stats | null>(null);
   const [jobs, setJobs] = useState<JobLite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,7 +92,7 @@ const EmployerStatistics = () => {
         setJobs(jobsRes.data?.jobs ?? []);
       })
       .catch(() => {
-        if (!cancelled) toast.error("Could not load statistics");
+        // The empty `stats` renders the error state
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -95,7 +100,6 @@ const EmployerStatistics = () => {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const tiles = stats
@@ -119,40 +123,44 @@ const EmployerStatistics = () => {
   const perJobMax = perJob.reduce((m, j) => Math.max(m, j.count), 0);
 
   return (
-    <div className="min-h-screen bg-bg">
-      <div className="border-b border-border bg-surface">
-        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-          <p className="text-sm font-medium text-accent">Employer</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-            Statistics
-          </h1>
-          <p className="mt-2 text-sm text-muted">Your listings and how candidates are moving through them.</p>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        width="4xl"
+        eyebrow="Insights"
+        title="Statistics"
+        description="Your listings, and how candidates are moving through them."
+      />
 
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         {loading && (
-          <div className="grid animate-pulse grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-24 rounded-xl bg-border/70" />
+              <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-surface" />
             ))}
           </div>
         )}
 
-        {!loading && !stats && <p className="text-sm text-muted">No statistics available.</p>}
+        {!loading && !stats && (
+          <EmptyState
+            tone="error"
+            icon={FiAlertCircle}
+            title="We couldn't load your statistics"
+            description="Check your connection and reload the page."
+          />
+        )}
 
         {!loading && stats && (
           <>
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {tiles.map((t) => (
-                <div key={t.label} className="rounded-xl border border-border bg-surface px-4 py-5">
-                  <p className="text-xs font-medium text-muted">{t.label}</p>
-                  <p className="mt-1 font-display text-3xl font-semibold tabular-nums text-ink">{t.value}</p>
+                <div key={t.label} className="rounded-2xl border border-border bg-surface px-4 py-5 shadow-card">
+                  <dt className="text-xs font-medium text-muted">{t.label}</dt>
+                  <dd className="mt-1 font-display text-3xl font-semibold tabular-nums text-ink">{t.value}</dd>
                 </div>
               ))}
-            </section>
+            </dl>
 
-            <section className="rounded-xl border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
               <h2 className="font-display text-lg font-semibold text-ink">Applications by status</h2>
               {stats.applications.total === 0 ? (
                 <p className="mt-3 text-sm text-muted">No applications yet.</p>
@@ -162,6 +170,7 @@ const EmployerStatistics = () => {
                     <BarRow
                       key={r.key}
                       label={r.label}
+                      color={APPLICATION_STATUS_META[r.key].dot}
                       value={stats.applications[r.key]}
                       max={statusMax}
                       total={stats.applications.total}
@@ -171,7 +180,7 @@ const EmployerStatistics = () => {
               )}
             </section>
 
-            <section className="rounded-xl border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
               <h2 className="font-display text-lg font-semibold text-ink">Applicants per job</h2>
               {perJob.length === 0 ? (
                 <p className="mt-3 text-sm text-muted">
@@ -198,7 +207,7 @@ const EmployerStatistics = () => {
           </>
         )}
       </div>
-    </div>
+    </>
   );
 };
 

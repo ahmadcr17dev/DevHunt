@@ -85,6 +85,9 @@ app.use("/api", async (_req, res, next) => {
 const authLimiter = RateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
+// Both check the current password, so they need the same brake against guessing
+app.use("/api/auth/password", authLimiter);
+app.use("/api/auth/account", authLimiter);
 
 app.use("/api/auth", UserRouter);
 app.use("/api/job", JobRouter);

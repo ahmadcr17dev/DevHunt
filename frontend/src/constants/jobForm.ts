@@ -1,4 +1,4 @@
-import type { Job, JobType, LocationType, SalaryType } from "./job";
+import { isCategory, type Job, type JobType, type LocationType, type SalaryType } from "./job";
 
 export interface JobFormValues {
     jobTitle: string;
@@ -69,7 +69,8 @@ export const jobToFormValues = (job: Job): JobFormValues => ({
     jobResponsibilities: job.jobResponsibilities || "",
     jobRequirements: job.jobRequirements || "",
     jobSkills: Array.isArray(job.jobSkills) ? job.jobSkills.join(", ") : "",
-    jobCategory: job.jobCategory || "",
+    // A pre-IT-only category isn't in the list: leave it blank so the employer picks a valid one
+    jobCategory: isCategory(job.jobCategory) ? job.jobCategory : "",
     minSalary: String(job.minSalary ?? ""),
     maxSalary: String(job.maxSalary ?? ""),
     salaryCurrency: job.salaryCurrency || "USD",

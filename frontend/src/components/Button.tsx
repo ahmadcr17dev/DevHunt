@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "soft" | "auth" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "soft" | "auth" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -14,15 +14,16 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const baseClass =
-  "inline-flex items-center justify-center gap-2 rounded-none font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:ring-offset-1";
+  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:ring-offset-1";
 
 const variantClass: Record<ButtonVariant, string> = {
   primary: "bg-accent text-white hover:bg-accent-hover",
   secondary:
-    "border border-border bg-surface text-muted hover:border-ink/30 hover:text-ink",
+    "border border-border bg-surface text-ink hover:border-ink/25 hover:bg-bg",
   soft: "bg-accent-soft text-accent hover:bg-accent hover:text-white",
   auth: "auth-submit relative overflow-hidden bg-accent text-white hover:bg-accent-hover",
   ghost: "bg-transparent text-muted hover:bg-accent-soft hover:text-accent",
+  danger: "bg-danger text-white hover:bg-danger-hover focus-visible:ring-danger/30",
 };
 
 const sizeClass: Record<ButtonSize, string> = {
@@ -61,7 +62,17 @@ const Button = ({
     .filter(Boolean)
     .join(" ");
 
-  const content = loading && loadingText ? loadingText : children;
+  const content = loading ? (
+    <>
+      <span
+        className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent"
+        aria-hidden="true"
+      />
+      {loadingText ?? children}
+    </>
+  ) : (
+    children
+  );
 
   return (
     <button

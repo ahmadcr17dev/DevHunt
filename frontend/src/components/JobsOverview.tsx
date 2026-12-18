@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import { FiAlertCircle, FiBriefcase, FiClock, FiEdit2, FiMapPin, FiPlus, FiRefreshCw, FiTrash2, FiUsers } from "react-icons/fi";
 import { API } from "../config/api";
 import { useToast } from "../context/useToast";
 import { useAuth } from "../context/AuthContext";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatDate, formatSalary, isJobOpen, type Job } from "../constants/job";
+import PageHeader from "./ui/PageHeader";
+import EmptyState from "./ui/EmptyState";
+import StatusBadge from "./ui/StatusBadge";
+import { formatSalary, isJobOpen, type Job } from "../constants/job";
+import { JOB_STATE_META, jobState } from "../constants/status";
+import { categoryIcon } from "../constants/categoryIcons";
+import { timeAgo } from "../utils/format";
+
+const PRIMARY_LINK =
+    "inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-card transition-colors hover:bg-accent-hover";
 
 const JobsOverview = () => {
     const toast = useToast();
@@ -14,7 +23,7 @@ const JobsOverview = () => {
     const [jobs, setJobs] = useState<Job[]>([]);
     const [applicants, setApplicants] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<Job | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -27,9 +36,9 @@ const JobsOverview = () => {
                 .then(([jobsRes, statsRes]) => {
                     setJobs(jobsRes.data.jobs || []);
                     setApplicants(statsRes.data?.stats?.applicantsPerJob || {});
-                    setError(null);
+                    setError(false);
                 })
-                .catch(() => setError("Failed to load your jobs."))
+                .catch(() => setError(true))
                 .finally(() => setLoading(false)),
         []
     );
@@ -47,166 +56,153 @@ const JobsOverview = () => {
             toast.success("Job deleted");
             setDeleteTarget(null);
         } catch {
-            toast.error("Failed to delete job");
+            toast.error("Could not delete the job. Try again.");
         } finally {
             setDeleting(false);
         }
     };
 
-    const active = jobs.filter(isJobOpen).length;
+    const open = jobs.filter(isJobOpen).length;
     const totalApplicants = Object.values(applicants).reduce((a, b) => a + b, 0);
+    const firstName = user?.fullname?.split(" ")[0];
 
     return (
-        <div className="min-h-screen bg-bg">
-            <div className="border-b border-border bg-surface">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 py-8 sm:px-6 sm:py-10">
-                    <div>
-                        <p className="text-sm font-medium text-accent">
-                            Welcome back{user?.fullname ? `, ${user.fullname.split(" ")[0]}` : ""}
-                        </p>
-                        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                            Your Job Listings
-                        </h1>
-                    </div>
-                    <NavLink
-                        to="/employer/createjob"
-                        className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
-                    >
-                        <FiPlus size={16} />
+        <>
+            <PageHeader
+                eyebrow={firstName ? `Welcome back, ${firstName}` : "Dashboard"}
+                title="Your job listings"
+                description="See how each listing is doing and jump to its applicants."
+                actions={
+                    <NavLink to="/employer/createjob" className={PRIMARY_LINK}>
+                        <FiPlus size={16} aria-hidden="true" />
                         Post a job
                     </NavLink>
-                </div>
-            </div>
+                }
+            >
+                {!loading && !error && jobs.length > 0 && (
+                    <dl className="mt-6 grid grid-cols-3 gap-2 sm:max-w-lg">
+                        {[
+                            { label: "Listings", value: jobs.length },
+                            { label: "Open", value: open },
+                            { label: "Applicants", value: totalApplicants },
+                        ].map((t) => (
+                            <div key={t.label} className="rounded-xl border border-border bg-surface px-4 py-3">
+                                <dt className="text-xs font-medium text-muted">{t.label}</dt>
+                                <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink">{t.value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </PageHeader>
 
-            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
                 {loading ? (
-                    <div className="grid animate-pulse gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
                         {[0, 1, 2].map((i) => (
-                            <div key={i} className="h-44 rounded-2xl bg-border/70" />
+                            <div key={i} className="h-52 animate-pulse rounded-2xl border border-border bg-surface" />
                         ))}
                     </div>
+                ) : error ? (
+                    <EmptyState
+                        tone="error"
+                        icon={FiAlertCircle}
+                        title="We couldn't load your jobs"
+                        description="Check your connection and try again."
+                        action={
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setLoading(true);
+                                    void fetchJobs();
+                                }}
+                                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-ink hover:bg-bg cursor-pointer"
+                            >
+                                <FiRefreshCw size={15} aria-hidden="true" />
+                                Try again
+                            </button>
+                        }
+                    />
+                ) : jobs.length === 0 ? (
+                    <EmptyState
+                        icon={FiBriefcase}
+                        title="Post your first job"
+                        description="It takes about five minutes. Developers can find and apply to it right away."
+                        action={
+                            <NavLink to="/employer/createjob" className={PRIMARY_LINK}>
+                                <FiPlus size={16} aria-hidden="true" />
+                                Post a job
+                            </NavLink>
+                        }
+                    />
                 ) : (
-                    <>
-                        {error && (
-                            <div className="mb-6 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
-                                <FiAlertCircle size={18} className="shrink-0" />
-                                <span>{error}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setLoading(true);
-                                        void fetchJobs();
-                                    }}
-                                    className="ml-auto inline-flex items-center gap-1.5 font-semibold hover:underline cursor-pointer"
-                                >
-                                    <FiRefreshCw size={14} />
-                                    Retry
-                                </button>
-                            </div>
-                        )}
-
-                        <div className="mb-8 grid grid-cols-3 gap-3">
-                            {[
-                                { label: "Total jobs", value: jobs.length },
-                                { label: "Open", value: active },
-                                { label: "Applicants", value: totalApplicants },
-                            ].map((t) => (
-                                <div key={t.label} className="rounded-xl border border-border bg-surface px-4 py-4">
-                                    <p className="text-xs font-medium text-muted">{t.label}</p>
-                                    <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
-                                        {t.value}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-
-                        {jobs.length === 0 ? (
-                            <div className="rounded-2xl border border-dashed border-border bg-surface px-6 py-16 text-center">
-                                <FiBriefcase className="mx-auto mb-4 text-muted" size={40} />
-                                <h3 className="font-display text-xl font-semibold text-ink">No Jobs Posted Yet</h3>
-                                <p className="mt-2 text-sm text-muted">Create your first listing to start receiving applicants.</p>
-                                <NavLink
-                                    to="/employer/createjob"
-                                    className="mt-6 inline-block rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-hover"
-                                >
-                                    Post a job
-                                </NavLink>
-                            </div>
-                        ) : (
-                            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                {jobs.map((job) => (
-                                    <OverviewCard
-                                        key={job._id}
-                                        job={job}
-                                        applicants={applicants[job._id] ?? 0}
-                                        onDelete={() => setDeleteTarget(job)}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                    </>
+                    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {jobs.map((job) => (
+                            <li key={job._id} className="flex">
+                                <OverviewCard
+                                    job={job}
+                                    applicants={applicants[job._id] ?? 0}
+                                    onDelete={() => setDeleteTarget(job)}
+                                />
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </div>
 
             <ConfirmDialog
                 open={!!deleteTarget}
+                tone="danger"
                 title="Delete this job?"
                 message={
                     <>
-                        <span className="font-medium text-ink">{deleteTarget?.jobTitle}</span> and all of its
-                        applications will be permanently removed.
+                        <span className="font-medium text-ink">{deleteTarget?.jobTitle}</span> and all of its applications
+                        will be removed for good. This can&apos;t be undone.
                     </>
                 }
-                confirmLabel="Delete"
+                confirmLabel="Delete job"
                 busy={deleting}
                 onConfirm={confirmDelete}
                 onCancel={() => setDeleteTarget(null)}
             />
-        </div>
+        </>
     );
 };
 
+const ICON_BUTTON =
+    "inline-flex size-9 items-center justify-center rounded-lg text-muted transition-colors cursor-pointer";
+
 const OverviewCard = ({ job, applicants, onDelete }: { job: Job; applicants: number; onDelete: () => void }) => {
-    const navigate = useNavigate();
-    const open = isJobOpen(job);
-    const statusLabel = open ? "Open" : job.status === "closed" ? "Closed" : "Expired";
+    const state = JOB_STATE_META[jobState(job)];
+    const Icon = categoryIcon(job.jobCategory);
+    const hasSalary = job.minSalary > 0 || job.maxSalary > 0;
 
     return (
-        <article className="flex flex-col rounded-2xl border border-border bg-surface transition-shadow hover:shadow-[0_8px_24px_rgba(5,150,105,0.08)]">
+        <article className="flex w-full flex-col rounded-2xl border border-border bg-surface shadow-card transition-shadow hover:shadow-raised">
             <div className="flex-1 p-5">
                 <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <h3 className="truncate font-display text-base font-semibold text-ink" title={job.jobTitle}>
-                            {job.jobTitle}
-                        </h3>
-                        <p className="truncate text-sm text-muted" title={job.companyName}>
-                            {job.companyName}
-                        </p>
-                    </div>
-                    <span
-                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                            open
-                                ? "border-accent/30 bg-accent-soft text-accent"
-                                : "border-warning/30 bg-warning/10 text-warning"
-                        }`}
-                    >
-                        {statusLabel}
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                        <Icon size={18} aria-hidden="true" />
                     </span>
+                    <StatusBadge label={state.label} badge={state.badge} dot={state.dot} />
                 </div>
 
-                <div className="mt-4 space-y-1.5 text-sm text-muted">
+                <h2 className="mt-4 line-clamp-2 font-display text-base font-semibold leading-snug text-ink" title={job.jobTitle}>
+                    {job.jobTitle}
+                </h2>
+
+                <div className="mt-3 space-y-1.5 text-sm text-muted">
                     <p className="flex items-center gap-2">
-                        <FiMapPin size={14} className="shrink-0" />
+                        <FiMapPin size={14} className="shrink-0" aria-hidden="true" />
                         <span className="truncate">
                             {job.jobLocation} · {job.jobLocationType}
                         </span>
                     </p>
                     <p className="flex items-center gap-2">
-                        <FiClock size={14} className="shrink-0" />
-                        {job.jobType} · Posted {formatDate(job.createdAt)}
+                        <FiClock size={14} className="shrink-0" aria-hidden="true" />
+                        {job.jobType} · Posted {timeAgo(job.createdAt)}
                     </p>
-                    {(job.minSalary > 0 || job.maxSalary > 0) && (
-                        <p className="font-medium text-success">
+                    {hasSalary && (
+                        <p className="font-medium text-ink">
                             {formatSalary(job.minSalary, job.maxSalary, job.salaryCurrency || "", job.salaryType)}
                         </p>
                     )}
@@ -214,31 +210,29 @@ const OverviewCard = ({ job, applicants, onDelete }: { job: Job; applicants: num
             </div>
 
             <div className="flex items-center gap-1 border-t border-border px-3 py-2">
-                <button
-                    type="button"
-                    onClick={() => navigate(`/employer/jobs/${job._id}/applicants`)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-accent-soft hover:text-accent cursor-pointer"
+                <NavLink
+                    to={`/employer/jobs/${job._id}/applicants`}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-accent-soft hover:text-accent"
                 >
-                    <FiUsers size={14} />
-                    {applicants} applicant{applicants === 1 ? "" : "s"}
-                </button>
-                <button
-                    type="button"
-                    onClick={() => navigate(`/employer/updatejob/${job._id}`)}
+                    <FiUsers size={15} aria-hidden="true" />
+                    {applicants} {applicants === 1 ? "applicant" : "applicants"}
+                </NavLink>
+                <NavLink
+                    to={`/employer/updatejob/${job._id}`}
                     aria-label={`Edit ${job.jobTitle}`}
                     title="Edit job"
-                    className="ml-auto rounded-lg p-2 text-muted transition-colors hover:bg-bg hover:text-ink cursor-pointer"
+                    className={`${ICON_BUTTON} ml-auto hover:bg-bg hover:text-ink`}
                 >
-                    <FiEdit2 size={14} />
-                </button>
+                    <FiEdit2 size={15} aria-hidden="true" />
+                </NavLink>
                 <button
                     type="button"
                     onClick={onDelete}
                     aria-label={`Delete ${job.jobTitle}`}
                     title="Delete job"
-                    className="rounded-lg p-2 text-muted transition-colors hover:bg-warning/10 hover:text-warning cursor-pointer"
+                    className={`${ICON_BUTTON} hover:bg-danger-soft hover:text-danger`}
                 >
-                    <FiTrash2 size={14} />
+                    <FiTrash2 size={15} aria-hidden="true" />
                 </button>
             </div>
         </article>

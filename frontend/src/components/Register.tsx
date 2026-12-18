@@ -199,6 +199,7 @@ const Register = () => {
                   value={formData.password}
                   onChange={HandleChange}
                   minLength={8}
+                  maxLength={72}
                   required
                   autoComplete="new-password"
                 />
@@ -212,6 +213,7 @@ const Register = () => {
                   value={formData.confirmPassword}
                   onChange={HandleChange}
                   minLength={8}
+                  maxLength={72}
                   required
                   autoComplete="new-password"
                 />
