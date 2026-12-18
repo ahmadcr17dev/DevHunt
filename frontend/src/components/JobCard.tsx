@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { FiClock, FiMapPin } from "react-icons/fi";
 import { formatSalary, isJobOpen, type Job } from "../constants/job";
-import { categoryIcon } from "../constants/categoryIcons";
+import { CategoryIcon } from "../constants/categoryIcons";
 import { daysUntil, timeAgo } from "../utils/format";
 import SaveJobButton from "./SaveJobButton";
 
@@ -12,7 +12,6 @@ import SaveJobButton from "./SaveJobButton";
  */
 const JobCard = ({ job }: { job: Job }) => {
     const open = isJobOpen(job);
-    const Icon = categoryIcon(job.jobCategory);
     const daysLeft = daysUntil(job.expireAt);
     const hasSalary = job.minSalary > 0 || job.maxSalary > 0;
 
@@ -24,7 +23,7 @@ const JobCard = ({ job }: { job: Job }) => {
         >
             <div className="flex gap-4">
                 <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent sm:flex">
-                    <Icon size={20} aria-hidden="true" />
+                    <CategoryIcon category={job.jobCategory} size={20} aria-hidden="true" />
                 </span>
 
                 <div className="min-w-0 flex-1">

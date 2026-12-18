@@ -4,7 +4,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { FiArrowRight, FiMapPin, FiSearch } from "react-icons/fi";
 import { API } from "../config/api";
 import { formatSalary, type Job } from "../constants/job";
-import { categoryIcon } from "../constants/categoryIcons";
+import { CategoryIcon } from "../constants/categoryIcons";
 import { timeAgo } from "../utils/format";
 
 const POPULAR = ["React", "Node.js", "DevOps", "Flutter", "Data Science", "Cybersecurity"];
@@ -150,7 +150,6 @@ const LatestBoard = ({ jobs, total }: { jobs: Job[] | null; total: number | null
                 )}
 
                 {jobs?.map((job) => {
-                    const Icon = categoryIcon(job.jobCategory);
                     return (
                         <li key={job._id}>
                             <NavLink
@@ -159,7 +158,7 @@ const LatestBoard = ({ jobs, total }: { jobs: Job[] | null; total: number | null
                                 className="group flex items-center gap-3 rounded-none px-5 py-4 transition-colors hover:bg-bg"
                             >
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                                    <Icon size={18} aria-hidden="true" />
+                                    <CategoryIcon category={job.jobCategory} size={18} aria-hidden="true" />
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate text-sm font-semibold text-ink group-hover:text-accent">

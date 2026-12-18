@@ -1,3 +1,4 @@
+import { createElement, type ComponentProps } from "react";
 import type { IconType } from "react-icons";
 import {
     FiActivity,
@@ -37,6 +38,12 @@ export const CATEGORY_ICONS: Record<Category, IconType> = {
     "IT Project Management": FiClipboard,
 };
 
-/** Icon for any category string, including ones saved before the IT-only list. */
-export const categoryIcon = (category?: string): IconType =>
-    (category && CATEGORY_ICONS[category as Category]) || FiCode;
+type CategoryIconProps = ComponentProps<IconType> & {
+    category?: string;
+};
+
+/** Icon component for any category string, including ones saved before the IT-only list. */
+export const CategoryIcon = ({ category, ...props }: CategoryIconProps) => {
+    const Icon = (category && CATEGORY_ICONS[category as Category]) || FiCode;
+    return createElement(Icon, props);
+};
