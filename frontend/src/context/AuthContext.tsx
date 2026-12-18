@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { API } from "../config/api";
 import { useToast } from "./useToast";
@@ -56,12 +56,41 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>(null!);
 
+/** 401s from these mean "wrong credentials", not "session expired". */
+const SESSION_EXEMPT_URLS = [API.login, API.logout, API.changePassword, API.deleteAccount];
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const toast = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+
+  // The latest user, readable from the axios interceptor without re-registering it
+  const userRef = useRef<User | null>(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // Session expired or was revoked (e.g. password changed elsewhere): any 401 from
+  // a protected endpoint while signed in clears the user. ProtectedRoute then sends
+  // them to /login?next=..., and public pages simply show the signed-out state.
+  useEffect(() => {
+    const id = axios.interceptors.response.use(undefined, (err: unknown) => {
+      if (
+        axios.isAxiosError(err) &&
+        err.response?.status === 401 &&
+        userRef.current &&
+        !SESSION_EXEMPT_URLS.some((url) => err.config?.url?.startsWith(url))
+      ) {
+        userRef.current = null;
+        setUser(null);
+        toast.warning("Your session has expired. Please sign in again.");
+      }
+      return Promise.reject(err);
+    });
+    return () => axios.interceptors.response.eject(id);
+  }, [toast]);
 
   useEffect(() => {
     const fetchUser = async () => {

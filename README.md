@@ -8,7 +8,9 @@ Job seekers search for jobs, save the ones they like, apply with a cover letter 
 
 ## About the project
 
-Most job boards are crowded and generic. DevHunt keeps things small and clear: it covers developer jobs, uses two account types and gives each one a short path to what it needs.
+Most job boards are crowded and generic. DevHunt keeps things small and clear: it covers IT jobs only, uses two account types and gives each one a short path to what it needs.
+
+Every job, and every user's profile domain, belongs to one of 15 IT categories: frontend, backend, full stack, mobile, DevOps & cloud, data science & AI, data engineering & analytics, cybersecurity, QA & testing, UI/UX design, game development, embedded systems & IoT, database administration, networking & IT support, and IT project management. The server rejects anything else.
 
 | | Job seeker | Employer |
 | --- | --- | --- |
@@ -45,6 +47,12 @@ A notification bell shows updates as they happen:
 
 Clicking a notification goes straight to the related page. The bell checks for updates every minute while the tab is open.
 
+### 5. Manage your account
+The **Settings** page (in the navbar for job seekers, in the dashboard sidebar for employers) lets users:
+
+- **Change their password.** The current password is required. Every other device signed in to the account is signed out; the current one stays signed in.
+- **Delete their account.** The password is required again. Deleting an employer account also deletes every job they posted and all applications to those jobs. Deleting a job seeker account deletes their applications.
+
 ### Behind the scenes
 - **Sessions.** After login, the server sets a secure, HTTP-only cookie holding a signed token (JWT). Page scripts can't read this cookie, which protects the session from cross-site scripting attacks. Sessions last 7 days.
 - **Permissions.** Every request is checked on the server. Only employers can post or manage jobs, and only the owner of a job can see its applicants. Only job seekers can save jobs and apply.
@@ -70,6 +78,7 @@ Clicking a notification goes straight to the related page. The bell checks for u
 | **Database** | [MongoDB Atlas](https://www.mongodb.com/atlas) | Users, jobs, applications and notifications |
 | **Hosting** | [Vercel](https://vercel.com) | The static frontend, plus the Express API as a serverless function |
 | **Quality** | ESLint, TypeScript strict mode | Catching mistakes before they ship |
+| | GitHub Actions | Malware guard, lint and build on every PR |
 
 ## Getting started
 
@@ -106,6 +115,14 @@ Clicking a notification goes straight to the related page. The bell checks for u
    ```
 
    When the API is ready, its terminal shows `MongoDB Connect: ...`.
+
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+
+1. **Malware guard** (`scripts/check-malware.sh`). This repository was infected more than once by injected `init` scripts. The guard fails if an `init` file, a `node init` npm script, or code hidden after a long run of spaces appears. Nothing is installed until it passes. You can run it locally with `bash scripts/check-malware.sh`.
+2. **Backend:** the TypeScript build, which also type-checks the code.
+3. **Frontend:** ESLint and the production build.
 
 ## Deployment
 

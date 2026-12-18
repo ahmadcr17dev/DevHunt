@@ -22,24 +22,30 @@ export interface IJob extends Document {
     employer: mongoose.Types.ObjectId
 }
 
+/** Readable length error (Mongoose's default repeats the whole value back). Keep in step with JobForm's maxLength. */
+const maxLength = (max: number): [number, string] => [max, `Must be at most ${max} characters`];
+
 const JobSchema = new Schema<IJob>(
     {
         jobTitle: {
             type: String,
             required: true,
             trim: true,
+            maxlength: maxLength(120),
         },
 
         companyName: {
             type: String,
             required: true,
             trim: true,
+            maxlength: maxLength(100),
         },
 
         companyLocation: {
             type: String,
             required: true,
             trim: true,
+            maxlength: maxLength(100),
         },
 
         jobType: {
@@ -59,6 +65,7 @@ const JobSchema = new Schema<IJob>(
             type: String,
             required: true,
             trim: true,
+            maxlength: maxLength(100),
         },
 
         jobLocationType: {
@@ -70,26 +77,34 @@ const JobSchema = new Schema<IJob>(
         jobDescription: {
             type: String,
             required: true,
+            maxlength: maxLength(5000),
         },
 
         jobResponsibilities: {
             type: String,
             required: true,
+            maxlength: maxLength(5000),
         },
 
         jobRequirements: {
             type: String,
             required: true,
+            maxlength: maxLength(5000),
         },
 
         jobSkills: {
-            type: [String],
+            type: [{ type: String, trim: true, maxlength: maxLength(50) }],
             required: true,
+            validate: {
+                validator: (skills: string[]) => skills.length >= 1 && skills.length <= 50,
+                message: "Add between 1 and 50 skills",
+            },
         },
 
         jobCategory: {
             type: String,
             required: true,
+            maxlength: maxLength(60),
         },
 
         minSalary: {

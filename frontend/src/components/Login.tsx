@@ -136,7 +136,7 @@ const Login = () => {
                     Account access
                   </p>
                   <h1 className="mt-1.5 font-display text-xl font-semibold text-ink sm:mt-2 sm:text-2xl md:text-3xl">
-                    Welcome Back
+                    Welcome back
                   </h1>
                   <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted sm:mt-2 sm:text-sm">
                     Log in to continue to your DevHunt account.

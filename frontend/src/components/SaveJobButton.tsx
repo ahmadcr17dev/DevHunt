@@ -28,14 +28,14 @@ const SaveJobButton = ({ jobId, variant = "icon" }: Props) => {
                 onClick={onClick}
                 disabled={busy}
                 aria-pressed={saved}
-                className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60 ${
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60 ${
                     saved
-                        ? "border-accent bg-accent-soft text-accent"
-                        : "border-border bg-surface text-ink hover:border-accent hover:text-accent"
+                        ? "border-accent/40 bg-accent-soft text-accent"
+                        : "border-border bg-surface text-ink hover:border-ink/25 hover:bg-bg"
                 }`}
             >
-                <Icon size={14} />
-                {saved ? "Saved" : "Save"}
+                <Icon size={14} aria-hidden="true" />
+                {saved ? "Saved" : "Save job"}
             </button>
         );
     }
@@ -54,7 +54,7 @@ const SaveJobButton = ({ jobId, variant = "icon" }: Props) => {
                     : "border-border bg-surface text-muted hover:border-accent hover:text-accent"
             }`}
         >
-            <Icon size={14} />
+            <Icon size={14} aria-hidden="true" />
         </button>
     );
 };

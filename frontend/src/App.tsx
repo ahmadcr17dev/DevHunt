@@ -22,6 +22,7 @@ const MyApplications = lazy(() => import("./components/MyApplications"));
 const JobApplicants = lazy(() => import("./components/JobApplicants"));
 const EmployerStatistics = lazy(() => import("./components/EmployerStatistics"));
 const SavedJobs = lazy(() => import("./components/SavedJobs"));
+const AccountSettings = lazy(() => import("./components/AccountSettings"));
 
 const App = () => {
   return (
@@ -47,6 +48,7 @@ const App = () => {
         <Route element={<ProtectedRoute role="jobseeker" requireCompleteProfile />}>
           <Route path="/applications" element={<MyApplications />} />
           <Route path="/saved" element={<SavedJobs />} />
+          <Route path="/settings" element={<AccountSettings withNavbar />} />
         </Route>
 
         {/* Employers */}
@@ -60,6 +62,7 @@ const App = () => {
             <Route path="jobs/:id/applicants" element={<JobApplicants />} />
             <Route path="statistics" element={<EmployerStatistics />} />
             <Route path="myaccount" element={<EmployerAccount />} />
+            <Route path="settings" element={<AccountSettings />} />
           </Route>
         </Route>
 

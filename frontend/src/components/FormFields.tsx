@@ -67,16 +67,17 @@ const variantStyles: Record<
     toggle:
       "absolute top-1/2 right-0 -translate-y-1/2 cursor-pointer p-1 text-muted transition-colors hover:text-accent",
   },
+  // Boxed fields for in-app forms (settings), matching the search and filter inputs
   default: {
-    wrap: "flex flex-col gap-1",
-    label: "block text-[0.6875rem] font-medium tracking-wide text-muted sm:text-xs",
+    wrap: "flex flex-col gap-1.5",
+    label: "block text-sm font-semibold text-ink",
     control:
-      "w-full rounded-none border-0 border-b border-border/70 bg-transparent py-2.5 text-xs text-ink outline-none transition-colors duration-200 placeholder:text-muted/50 hover:border-accent/50 focus:border-accent focus:ring-0 sm:py-3 sm:text-[0.8125rem]",
-    controlWithIcon: "pl-7 sm:pl-8",
-    controlWithToggle: "pr-8",
-    icon: "pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-muted",
+      "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink outline-none transition-colors duration-200 placeholder:text-muted/70 hover:border-ink/20 focus:border-accent",
+    controlWithIcon: "pl-10",
+    controlWithToggle: "pr-11",
+    icon: "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted",
     toggle:
-      "absolute right-0 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-muted transition-colors hover:text-accent",
+      "absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-bg hover:text-ink",
   },
 };
 
@@ -109,7 +110,7 @@ const FormField = (props: FormFieldProps) => {
     styles.control,
     Icon ? styles.controlWithIcon : "",
     isPasswordInput ? styles.controlWithToggle : "",
-    error ? "border-warning focus:border-warning" : "",
+    error ? "border-danger focus:border-danger" : "",
     className,
   ]
     .filter(Boolean)
@@ -204,19 +205,30 @@ const FormField = (props: FormFieldProps) => {
             className={styles.toggle}
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
-            {showPassword ? <FiEyeOff size={15} /> : <FiEye size={15} />}
+            {showPassword ? <FiEyeOff size={15} aria-hidden="true" /> : <FiEye size={15} aria-hidden="true" />}
           </button>
         )}
       </div>
 
       {hint && !error && (
-        <p id={`${fieldId}-hint`} className="text-[0.625rem] text-muted sm:text-[0.6875rem]">
+        <p
+          id={`${fieldId}-hint`}
+          className={variant === "default" ? "text-xs text-muted" : "text-[0.625rem] text-muted sm:text-[0.6875rem]"}
+        >
           {hint}
         </p>
       )}
 
       {error && (
-        <p id={`${fieldId}-error`} className="text-[0.625rem] font-medium text-warning sm:text-[0.6875rem]">
+        <p
+          id={`${fieldId}-error`}
+          role="alert"
+          className={
+            variant === "default"
+              ? "text-xs font-medium text-danger"
+              : "text-[0.625rem] font-medium text-danger sm:text-[0.6875rem]"
+          }
+        >
           {error}
         </p>
       )}

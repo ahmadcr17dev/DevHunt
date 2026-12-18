@@ -17,6 +17,7 @@ import { useToast } from "../context/useToast";
 import { API } from "../config/api";
 import FormField from "./FormFields";
 import Button from "./Button";
+import { CATEGORIES, isCategory } from "../constants/job";
 
 interface ProfileFormData {
   username: string;
@@ -40,15 +41,10 @@ interface ProfileFormData {
 
 const STEPS = ["You", "Work", "Story"] as const;
 
+// Same IT-only list as job categories, so seekers and jobs use the same vocabulary
 const DOMAIN_OPTIONS = [
   { value: "", label: "Select domain" },
-  { value: "Information Technology", label: "Information Technology" },
-  { value: "Design & Creative", label: "Design & Creative" },
-  { value: "Marketing & Sales", label: "Marketing & Sales" },
-  { value: "Business & Management", label: "Business & Management" },
-  { value: "Finance & Admin", label: "Finance & Admin" },
-  { value: "Product & Data", label: "Product & Data" },
-  { value: "Engineering", label: "Engineering" },
+  ...CATEGORIES.map((c) => ({ value: c, label: c })),
 ];
 
 const EXPERIENCE_OPTIONS = [
@@ -138,7 +134,8 @@ const ProfileCompleted = () => {
       fullname: user.fullname || prev.fullname,
       gender: (user.gender as ProfileFormData["gender"]) || prev.gender,
       role: (user.role as ProfileFormData["role"]) || prev.role,
-      domain: user.domain || prev.domain,
+      // A pre-IT-only domain isn't in the list: leave it blank so the user picks a valid one
+      domain: isCategory(user.domain) ? user.domain : prev.domain,
       bio: user.bio || prev.bio,
       phone: user.phone || prev.phone,
       location: user.location || prev.location,
@@ -282,29 +279,8 @@ const ProfileCompleted = () => {
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-0 hero-atmosphere" />
         <div className="absolute inset-0 hero-grid opacity-40" />
-        <div className="hero-orb-a absolute -top-20 right-[-10%] size-72 bg-accent/20 blur-3xl sm:size-112" />
-        <div className="hero-orb-b absolute bottom-[-15%] left-[-8%] size-64 bg-accent-soft blur-3xl sm:size-96" />
-        <svg
-          className="absolute inset-0 hidden size-full opacity-70 lg:block"
-          viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMid slice"
-          fill="none"
-        >
-          <path
-            d="M40 720 C 280 560, 420 640, 640 460 S 1020 220, 1400 280"
-            stroke="#059669"
-            strokeOpacity="0.35"
-            strokeWidth="2"
-            className="hero-path"
-          />
-          <path
-            d="M80 780 C 340 620, 500 680, 720 520 S 1100 300, 1380 380"
-            stroke="#059669"
-            strokeOpacity="0.15"
-            strokeWidth="1.5"
-            className="hero-path-soft"
-          />
-        </svg>
+        <div className="absolute -top-20 right-[-10%] size-72 rounded-full bg-accent/20 blur-3xl sm:size-112" />
+        <div className="absolute bottom-[-15%] left-[-8%] size-64 rounded-full bg-accent-soft blur-3xl sm:size-96" />
       </div>
 
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 pb-10 pt-5 sm:px-6 sm:pb-12 sm:pt-7 lg:px-8 lg:pb-14 lg:pt-8">
@@ -334,7 +310,8 @@ const ProfileCompleted = () => {
                     onClick={() => {
                       if (n < step) goToStep(n);
                     }}
-                    className={`profile-step-tab px-2.5 py-1.5 text-[0.6875rem] font-semibold tracking-wide sm:px-3 sm:text-xs ${
+                    aria-current={active ? "step" : undefined}
+                    className={`profile-step-tab rounded-lg px-2.5 py-1.5 text-[0.6875rem] font-semibold tracking-wide sm:px-3 sm:text-xs ${
                       active
                         ? "bg-ink text-white"
                         : done
@@ -350,9 +327,9 @@ const ProfileCompleted = () => {
             </nav>
           </div>
 
-          <div className="mt-3 h-px w-full overflow-hidden bg-border/60">
+          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-border/60">
             <div
-              className="profile-progress-line h-px bg-accent"
+              className="profile-progress-line h-1 rounded-full bg-accent"
               style={{ width: `${(step / 3) * 100}%` }}
             />
           </div>
@@ -361,7 +338,7 @@ const ProfileCompleted = () => {
         <div className="mt-6 grid flex-1 grid-cols-1 gap-8 lg:mt-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-start lg:gap-12 xl:gap-16">
           <aside className="profile-fade-2 order-2 lg:sticky lg:top-28 lg:order-1 lg:self-start">
             <div className="flex items-end gap-4">
-              <div className="profile-avatar flex size-16 shrink-0 items-center justify-center bg-ink font-display text-xl font-bold text-white sm:size-19 sm:text-2xl">
+              <div className="profile-avatar flex size-16 shrink-0 items-center justify-center rounded-full bg-ink font-display text-xl font-bold text-white sm:size-19 sm:text-2xl">
                 {initials}
               </div>
               <div className="min-w-0 pb-1">
@@ -424,9 +401,9 @@ const ProfileCompleted = () => {
                   {completion}%
                 </p>
               </div>
-              <div className="h-1.5 w-full overflow-hidden bg-border/80">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/80">
                 <div
-                  className="profile-progress-fill h-full bg-accent"
+                  className="profile-progress-fill h-full rounded-full bg-accent"
                   style={{ width: `${completion}%` }}
                 />
               </div>
@@ -465,15 +442,15 @@ const ProfileCompleted = () => {
                 <>
                   <div className="flex items-center gap-2 text-[0.6875rem] text-muted">
                     <span>Account type</span>
-                    <span className="border border-ink bg-ink px-2.5 py-1 text-xs font-semibold text-white">
-                      {formData.role === "employer" ? "Employer" : "Job Seeker"}
+                    <span className="rounded-full border border-ink bg-ink px-2.5 py-0.5 text-xs font-semibold text-white">
+                      {formData.role === "employer" ? "Employer" : "Job seeker"}
                     </span>
                     <span>· chosen at sign-up</span>
                   </div>
 
                   <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
                     <FormField
-                      label="Full Name *"
+                      label="Full name *"
                       name="fullname"
                       icon={FiUser}
                       value={formData.fullname}
@@ -535,7 +512,7 @@ const ProfileCompleted = () => {
               {step === 2 && (
                 <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
                   <FormField
-                    label="Professional Title *"
+                    label="Professional title *"
                     name="jobTitle"
                     icon={FiBriefcase}
                     value={formData.jobTitle}
@@ -621,7 +598,7 @@ const ProfileCompleted = () => {
 
                   {formData.role === "employer" && (
                     <FormField
-                      label="Company Name *"
+                      label="Company name *"
                       name="companyName"
                       icon={FiBriefcase}
                       value={formData.companyName}

@@ -22,6 +22,7 @@ interface IUser extends Document {
     companyName: string;
     isProfileCompleted: boolean;
     savedJobs: mongoose.Types.ObjectId[];
+    passwordChangedAt?: Date;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -118,6 +119,11 @@ const UserSchema = new Schema<IUser>(
         savedJobs: {
             type: [{ type: Schema.Types.ObjectId, ref: "Job" }],
             default: [],
+        },
+        /** Sessions (JWTs) issued before this moment are rejected. Never sent to clients. */
+        passwordChangedAt: {
+            type: Date,
+            select: false,
         },
     },
     {

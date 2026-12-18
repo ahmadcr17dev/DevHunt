@@ -1,237 +1,229 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
-import { FiBriefcase, FiClock, FiArrowRight } from "react-icons/fi";
+import { NavLink } from "react-router-dom";
+import { FiAlertCircle, FiArrowRight, FiClock, FiSend } from "react-icons/fi";
 import Navbar from "./Navbar";
+import Footer from "./Footer";
+import ConfirmDialog from "./ConfirmDialog";
+import PageHeader from "./ui/PageHeader";
+import EmptyState from "./ui/EmptyState";
+import StatusBadge from "./ui/StatusBadge";
 import { API } from "../config/api";
 import { useToast } from "../context/useToast";
-import ConfirmDialog from "./ConfirmDialog";
+import { APPLICATION_STATUSES, APPLICATION_STATUS_META, type ApplicationStatus } from "../constants/status";
+import { categoryIcon } from "../constants/categoryIcons";
+import { timeAgo } from "../utils/format";
 
 type ApplicationJob = {
-  _id: string;
-  jobTitle?: string;
-  companyName?: string;
-  companyLocation?: string;
-  status?: string;
+    _id: string;
+    jobTitle?: string;
+    companyName?: string;
+    companyLocation?: string;
+    jobCategory?: string;
+    status?: string;
 };
 
 type Application = {
-  _id: string;
-  status: "pending" | "reviewed" | "rejected" | "accepted";
-  createdAt: string;
-  job: ApplicationJob | string | null;
+    _id: string;
+    status: ApplicationStatus;
+    createdAt: string;
+    job: ApplicationJob | string | null;
 };
 
-const statusStyles: Record<Application["status"], string> = {
-  pending: "border-accent/25 bg-accent-soft text-accent",
-  reviewed: "border-sky-200 bg-sky-50 text-sky-800",
-  accepted: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  rejected: "border-amber-200 bg-amber-50 text-amber-900",
-};
-
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-
-const jobIdOf = (job: Application["job"]) => {
-  if (!job) return null;
-  if (typeof job === "string") return job;
-  return job._id || null;
-};
+const jobOf = (app: Application) => (app.job && typeof app.job === "object" ? app.job : null);
+const jobIdOf = (app: Application) => (typeof app.job === "string" ? app.job : app.job?._id || null);
 
 const MyApplications = () => {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [applications, setApplications] = useState<Application[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [withdrawTarget, setWithdrawTarget] = useState<Application | null>(null);
-  const [withdrawing, setWithdrawing] = useState(false);
+    const toast = useToast();
+    const [applications, setApplications] = useState<Application[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+    const [withdrawTarget, setWithdrawTarget] = useState<Application | null>(null);
+    const [withdrawing, setWithdrawing] = useState(false);
 
-  const confirmWithdraw = async () => {
-    if (!withdrawTarget) return;
-    setWithdrawing(true);
-    try {
-      await axios.delete(`${API.updateApplicationStatus}/${withdrawTarget._id}`, {
-        withCredentials: true,
-      });
-      setApplications((prev) => prev.filter((a) => a._id !== withdrawTarget._id));
-      toast.success("Application withdrawn");
-      setWithdrawTarget(null);
-    } catch (err) {
-      toast.error(
-        axios.isAxiosError(err) && err.response?.data?.message
-          ? err.response.data.message
-          : "Could not withdraw application"
-      );
-    } finally {
-      setWithdrawing(false);
-    }
-  };
+    useEffect(() => {
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const res = await axios.get(API.myApplications, { withCredentials: true });
+                if (!cancelled) setApplications(res.data?.applications || []);
+            } catch {
+                if (!cancelled) setError(true);
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await axios.get(API.myApplications, {
-          withCredentials: true,
-        });
-        if (cancelled) return;
-        setApplications(res.data?.applications || []);
-      } catch {
-        if (!cancelled) {
-          setApplications([]);
-          toast.error("Could not load your applications");
+    const confirmWithdraw = async () => {
+        if (!withdrawTarget) return;
+        setWithdrawing(true);
+        try {
+            await axios.delete(`${API.updateApplicationStatus}/${withdrawTarget._id}`, { withCredentials: true });
+            setApplications((prev) => prev.filter((a) => a._id !== withdrawTarget._id));
+            toast.success("Application withdrawn");
+            setWithdrawTarget(null);
+        } catch (err) {
+            toast.error(
+                axios.isAxiosError(err) && err.response?.data?.message
+                    ? err.response.data.message
+                    : "Could not withdraw application"
+            );
+        } finally {
+            setWithdrawing(false);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
     };
 
-    void load();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const counts = APPLICATION_STATUSES.map((status) => ({
+        status,
+        count: applications.filter((a) => a.status === status).length,
+    }));
 
-  return (
-    <>
-      <Navbar />
-      <div className="min-h-screen bg-bg pt-20">
-        <section className="relative overflow-hidden border-b border-border">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-90"
-            aria-hidden="true"
-            style={{
-              background:
-                "radial-gradient(ellipse 70% 60% at 90% 0%, rgba(14,124,123,0.12), transparent 55%), radial-gradient(ellipse 50% 40% at 0% 100%, rgba(231,244,243,0.85), transparent 50%)",
-            }}
-          />
-          <div className="relative mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12">
-            <p className="text-sm font-medium text-accent">Applications</p>
-            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Your Applications
-            </h1>
-            <p className="mt-2 text-sm text-muted">
-              {loading
-                ? "Loading your submissions…"
-                : `${applications.length} application${
-                    applications.length === 1 ? "" : "s"
-                  }`}
-            </p>
-          </div>
-        </section>
+    return (
+        <div className="flex min-h-dvh flex-col bg-bg">
+            <Navbar />
+            <PageHeader
+                underNavbar
+                width="4xl"
+                eyebrow="Job search"
+                title="My applications"
+                description={
+                    loading
+                        ? "Loading your applications…"
+                        : applications.length > 0
+                          ? "Track every role you've applied to. Employers update the status as they review."
+                          : "Roles you apply to appear here with their status."
+                }
+            >
+                {!loading && applications.length > 0 && (
+                    <dl className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {counts.map(({ status, count }) => {
+                            const meta = APPLICATION_STATUS_META[status];
+                            return (
+                                <div key={status} className="rounded-xl border border-border bg-surface px-4 py-3">
+                                    <dt className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                                        <span className={`size-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
+                                        {meta.seekerLabel}
+                                    </dt>
+                                    <dd className="mt-1 font-display text-2xl font-semibold text-ink">{count}</dd>
+                                </div>
+                            );
+                        })}
+                    </dl>
+                )}
+            </PageHeader>
 
-        <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-          {loading && (
-            <div className="animate-pulse space-y-3">
-              <div className="h-20 rounded-xl bg-border/70" />
-              <div className="h-20 rounded-xl bg-border/70" />
-              <div className="h-20 rounded-xl bg-border/70" />
-            </div>
-          )}
-
-          {!loading && applications.length === 0 && (
-            <div className="rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-sm">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-                <FiBriefcase size={22} />
-              </div>
-              <h2 className="font-display text-xl font-semibold text-ink">
-                No applications yet
-              </h2>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
-                When you apply to roles on DevHunt, they&apos;ll show up here with
-                status and date.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate("/jobspage")}
-                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover cursor-pointer"
-              >
-                Browse jobs
-                <FiArrowRight size={16} />
-              </button>
-            </div>
-          )}
-
-          {!loading && applications.length > 0 && (
-            <ul className="space-y-3">
-              {applications.map((app) => {
-                const job = typeof app.job === "object" ? app.job : null;
-                const id = jobIdOf(app.job);
-                const title = job?.jobTitle || "Role unavailable";
-                const company = job?.companyName || "Company unavailable";
-
-                return (
-                  <li
-                    key={app._id}
-                    className="flex items-start justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm transition-all hover:border-accent/40 hover:shadow-md sm:px-5"
-                  >
-                    <button
-                      type="button"
-                      disabled={!id}
-                      onClick={() => id && navigate(`/jobdetail/${id}`)}
-                      className="group min-w-0 flex-1 text-left disabled:cursor-default disabled:opacity-70 cursor-pointer"
-                    >
-                      <p className="truncate font-display text-base font-semibold text-ink transition-colors group-hover:text-accent sm:text-lg">
-                        {title}
-                      </p>
-                      <p className="mt-1 truncate text-sm text-muted">{company}</p>
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
-                        <FiClock size={12} />
-                        Applied {formatDate(app.createdAt)}
-                      </p>
-                    </button>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span
-                        className={`rounded-md border px-2.5 py-1 text-[0.6875rem] font-semibold capitalize ${
-                          statusStyles[app.status] || statusStyles.pending
-                        }`}
-                      >
-                        {app.status}
-                      </span>
-                      {app.status === "pending" && (
-                        <button
-                          type="button"
-                          onClick={() => setWithdrawTarget(app)}
-                          className="text-xs font-medium text-muted underline-offset-2 transition-colors hover:text-warning hover:underline cursor-pointer"
-                        >
-                          Withdraw
-                        </button>
-                      )}
+            <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+                {loading ? (
+                    <div className="space-y-3" aria-hidden="true">
+                        {[0, 1, 2].map((i) => (
+                            <div key={i} className="h-24 animate-pulse rounded-2xl border border-border bg-surface" />
+                        ))}
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </div>
+                ) : error ? (
+                    <EmptyState
+                        tone="error"
+                        icon={FiAlertCircle}
+                        title="We couldn't load your applications"
+                        description="Check your connection and reload the page."
+                    />
+                ) : applications.length === 0 ? (
+                    <EmptyState
+                        icon={FiSend}
+                        title="No applications yet"
+                        description="Find a role that fits and apply in a minute. You'll follow its progress here."
+                        action={
+                            <NavLink
+                                to="/jobspage"
+                                className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                            >
+                                Browse jobs
+                                <FiArrowRight size={16} aria-hidden="true" />
+                            </NavLink>
+                        }
+                    />
+                ) : (
+                    <ul className="space-y-3">
+                        {applications.map((app) => {
+                            const job = jobOf(app);
+                            const id = jobIdOf(app);
+                            const meta = APPLICATION_STATUS_META[app.status] ?? APPLICATION_STATUS_META.pending;
+                            const Icon = categoryIcon(job?.jobCategory);
 
-      <ConfirmDialog
-        open={!!withdrawTarget}
-        title="Withdraw application?"
-        message={
-          <>
-            Your application for{" "}
-            <span className="font-medium text-ink">
-              {(typeof withdrawTarget?.job === "object" && withdrawTarget?.job?.jobTitle) || "this job"}
-            </span>{" "}
-            will be removed. You can apply again while the job is open.
-          </>
-        }
-        confirmLabel="Withdraw"
-        busy={withdrawing}
-        onConfirm={confirmWithdraw}
-        onCancel={() => setWithdrawTarget(null)}
-      />
-    </>
-  );
+                            return (
+                                <li
+                                    key={app._id}
+                                    className="group relative flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card transition-all hover:border-accent/40 hover:shadow-raised sm:flex-row sm:items-center sm:p-6"
+                                >
+                                    <span className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent sm:flex">
+                                        <Icon size={19} aria-hidden="true" />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <h2 className="truncate font-display text-base font-semibold text-ink sm:text-lg">
+                                            {id && job ? (
+                                                <NavLink
+                                                    to={`/jobdetail/${id}`}
+                                                    className="stretched-link rounded-md transition-colors group-hover:text-accent"
+                                                >
+                                                    {job.jobTitle || "Untitled role"}
+                                                </NavLink>
+                                            ) : (
+                                                <span className="text-muted">This job was removed</span>
+                                            )}
+                                        </h2>
+                                        <p className="mt-0.5 truncate text-sm text-muted">
+                                            {job?.companyName || "Company unavailable"}
+                                        </p>
+                                        <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted">
+                                            <FiClock size={12} aria-hidden="true" />
+                                            Applied {timeAgo(app.createdAt)}
+                                        </p>
+                                    </div>
+                                    <div className="relative z-10 flex shrink-0 items-center gap-3 sm:flex-col sm:items-end">
+                                        <StatusBadge label={meta.seekerLabel} badge={meta.badge} dot={meta.dot} />
+                                        {app.status === "pending" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setWithdrawTarget(app)}
+                                                className="rounded-md text-xs font-medium text-muted transition-colors hover:text-danger cursor-pointer"
+                                            >
+                                                Withdraw
+                                            </button>
+                                        )}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </main>
+
+            <Footer />
+
+            <ConfirmDialog
+                open={!!withdrawTarget}
+                tone="danger"
+                title="Withdraw this application?"
+                message={
+                    <>
+                        The employer will no longer see your application for{" "}
+                        <span className="font-medium text-ink">
+                            {(withdrawTarget && jobOf(withdrawTarget)?.jobTitle) || "this job"}
+                        </span>
+                        . You can apply again while the job is open.
+                    </>
+                }
+                confirmLabel="Withdraw"
+                busy={withdrawing}
+                onConfirm={confirmWithdraw}
+                onCancel={() => setWithdrawTarget(null)}
+            />
+        </div>
+    );
 };
 
 export default MyApplications;

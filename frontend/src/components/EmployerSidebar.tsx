@@ -10,17 +10,19 @@ import {
     FiUser,
     FiX,
     FiSearch,
+    FiSettings,
 } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "./NotificationBell";
-import Button from "./Button";
+import ConfirmDialog from "./ConfirmDialog";
 
 const navItems = [
     { name: "Overview", path: "/employer", icon: FiHome },
-    { name: "Post a Job", path: "/employer/createjob", icon: FiPlusSquare },
-    { name: "Manage Jobs", path: "/employer/updatejobs", icon: FiEdit },
+    { name: "Post a job", path: "/employer/createjob", icon: FiPlusSquare },
+    { name: "Manage jobs", path: "/employer/updatejobs", icon: FiEdit },
     { name: "Statistics", path: "/employer/statistics", icon: FiBarChart2 },
-    { name: "My Account", path: "/employer/myaccount", icon: FiUser },
+    { name: "Company profile", path: "/employer/myaccount", icon: FiUser },
+    { name: "Settings", path: "/employer/settings", icon: FiSettings },
 ];
 
 const EmployerSidebar = () => {
@@ -140,39 +142,22 @@ const EmployerSidebar = () => {
                     <button
                         type="button"
                         onClick={() => setShowConfirmPanel(true)}
-                        className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-warning transition-colors hover:bg-warning/10 cursor-pointer"
+                        className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:bg-bg hover:text-ink cursor-pointer"
                     >
                         <FiLogOut size={18} />
-                        Logout
+                        Log out
                     </button>
                 </div>
             </aside>
 
-            {showConfirmPanel && (
-                <div className="fixed inset-0 z-60 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-lg"
-                    >
-                        <h2 className="font-display text-xl font-semibold text-ink">Sign Out?</h2>
-                        <p className="mt-2 text-sm text-muted">You will be logged out of your DevHunt account.</p>
-                        <div className="mt-6 flex gap-3">
-                            <Button type="button" variant="primary" className="flex-1" onClick={confirmLogOut}>
-                                Logout
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                className="flex-1"
-                                onClick={() => setShowConfirmPanel(false)}
-                            >
-                                Cancel
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmDialog
+                open={showConfirmPanel}
+                title="Log out of DevHunt?"
+                message="You'll need to sign in again to manage your jobs and applicants."
+                confirmLabel="Log out"
+                onConfirm={confirmLogOut}
+                onCancel={() => setShowConfirmPanel(false)}
+            />
         </>
     );
 };

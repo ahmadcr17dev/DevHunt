@@ -10,6 +10,7 @@ type NewNotification = {
     message: string;
     link?: string;
     job?: mongoose.Types.ObjectId | string;
+    application?: mongoose.Types.ObjectId | string;
 };
 
 /**

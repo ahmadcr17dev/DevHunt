@@ -12,6 +12,8 @@ export const API = {
     logout: `${BASE}/auth/logout`,
     profile: `${BASE}/auth/profile`,
     profileCompleted: `${BASE}/auth/profilecompleted`,
+    changePassword: `${BASE}/auth/password`,
+    deleteAccount: `${BASE}/auth/account`,
 
     // jobs
     createJob: `${BASE}/job/createjob`,

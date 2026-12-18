@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import ApplicationModel from "../models/ApplicationModel";
 import JobModel from "../models/JobModel";
 import UserModel from "../models/UserModel";
+import NotificationModel from "../models/NotificationModel";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
 import { notify } from "./NotificationController";
 
@@ -62,6 +63,7 @@ const ApplyToJob = async (req: AuthRequest, res: Response) => {
             message: `${applicant?.fullname || applicant?.username || "Someone"} applied to ${job.jobTitle}`,
             link: `/employer/jobs/${job._id}/applicants`,
             job: job._id,
+            application: application._id,
         });
 
         return res.status(201).json({
@@ -241,7 +243,11 @@ const WithdrawApplication = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        await application.deleteOne();
+        // Also drop the employer's "X applied" notice: it would point at an application that no longer exists
+        await Promise.all([
+            application.deleteOne(),
+            NotificationModel.deleteMany({ application: application._id }),
+        ]);
         return res.status(200).json({ success: true, message: "Application withdrawn" });
     } catch (err) {
         console.error("WithdrawApplication Error:", err);
@@ -254,6 +260,10 @@ const GetEmployerStats = async (req: AuthRequest, res: Response) => {
     try {
         const employerId = new mongoose.Types.ObjectId(req.user!._id);
         const now = new Date();
+
+        // Filter applications by this employer's job ids (uses the job index) instead of
+        // $lookup-joining every application in the database and filtering afterwards.
+        const jobIds = (await JobModel.find({ employer: employerId }).select("_id").lean()).map((j) => j._id);
 
         const [jobCounts, applicationCounts, perJob] = await Promise.all([
             JobModel.aggregate<{ _id: null; total: number; active: number; closed: number; expired: number }>([
@@ -273,13 +283,11 @@ const GetEmployerStats = async (req: AuthRequest, res: Response) => {
                 },
             ]),
             ApplicationModel.aggregate<{ _id: string; count: number }>([
-                { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "jobDoc" } },
-                { $match: { "jobDoc.employer": employerId } },
+                { $match: { job: { $in: jobIds } } },
                 { $group: { _id: "$status", count: { $sum: 1 } } },
             ]),
             ApplicationModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
-                { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "jobDoc" } },
-                { $match: { "jobDoc.employer": employerId } },
+                { $match: { job: { $in: jobIds } } },
                 { $group: { _id: "$job", count: { $sum: 1 } } },
             ]),
         ]);

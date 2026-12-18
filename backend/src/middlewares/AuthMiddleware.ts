@@ -13,11 +13,16 @@ const Protect = async (req: AuthRequest, res: Response, next: NextFunction) => {
             return res.status(401).json({ success: false, message: "Unauthorized. No token provided." });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_TOKEN!) as { id: string; role: string };
-        const user = await UserModel.findById(decoded.id).select("_id role");
+        const decoded = jwt.verify(token, process.env.JWT_TOKEN!) as { id: string; role: string; iat?: number };
+        const user = await UserModel.findById(decoded.id).select("_id role +passwordChangedAt");
 
         if (!user) {
             return res.status(401).json({ success: false, message: "User not found." });
+        }
+
+        // A password change signs out every session issued before it
+        if (user.passwordChangedAt && (decoded.iat ?? 0) * 1000 < user.passwordChangedAt.getTime()) {
+            return res.status(401).json({ success: false, message: "Session expired. Please sign in again." });
         }
 
         // Role always comes from the database, never from the token alone

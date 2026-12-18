@@ -8,7 +8,7 @@ import { CATEGORIES, JOB_TYPES, LOCATION_TYPES } from "../constants/job";
 import { toLocalDateInput, type FieldError, type JobFormValues, type JobPayload } from "../constants/jobForm";
 
 const FIELD_CLASS =
-    "w-full rounded-lg border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted/70 outline-none transition-colors focus:border-accent";
+    "w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 outline-none transition-colors hover:border-ink/20 focus:border-accent";
 
 type Props = {
     mode: "create" | "edit";
@@ -120,7 +120,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                 setErrors(data.errors);
                 toast.warning("Please fix the highlighted fields and try again.");
             } else if (axios.isAxiosError(err) && err.response?.status === 401) {
-                toast.error("Your session expired. Please log in again.");
+                // AuthContext already signed the user out and told them why
             } else {
                 toast.error(data?.message || "Something went wrong. Please try again.");
             }
@@ -131,7 +131,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6" noValidate={false}>
-            <Section title="Basic Information">
+            <Section title="Basics" description="The title and company applicants see first.">
                 <Field label="Job title" error={getFieldError("jobTitle")}>
                     <input
                         name="jobTitle"
@@ -152,6 +152,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                             className={FIELD_CLASS}
                             value={formData.companyName}
                             onChange={handleChange}
+                            maxLength={100}
                             required
                         />
                     </Field>
@@ -162,6 +163,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                             className={FIELD_CLASS}
                             value={formData.companyLocation}
                             onChange={handleChange}
+                            maxLength={100}
                             required
                         />
                     </Field>
@@ -185,7 +187,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                 </Field>
             </Section>
 
-            <Section title="Type & Location">
+            <Section title="Type and location" description="How and where the work happens.">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="Job type" error={getFieldError("jobType")}>
                         <select name="jobType" className={FIELD_CLASS} value={formData.jobType} onChange={handleChange}>
@@ -219,12 +221,13 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                         className={FIELD_CLASS}
                         value={formData.jobLocation}
                         onChange={handleChange}
+                        maxLength={100}
                         required
                     />
                 </Field>
             </Section>
 
-            <Section title="Salary">
+            <Section title="Salary" description="Listings with a salary range get noticeably more applicants.">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field label="Min salary" error={getFieldError("minSalary")}>
                         <input
@@ -279,7 +282,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                 </div>
             </Section>
 
-            <Section title="Job Details">
+            <Section title="Job details" description="Write one responsibility or requirement per line. Each line becomes a bullet.">
                 <Field label="Skills (comma-separated)" error={getFieldError("jobSkills")}>
                     <input
                         name="jobSkills"
@@ -287,6 +290,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                         className={FIELD_CLASS}
                         value={formData.jobSkills}
                         onChange={handleChange}
+                        maxLength={1000}
                         required
                     />
                 </Field>
@@ -298,6 +302,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                         className={FIELD_CLASS}
                         value={formData.jobDescription}
                         onChange={handleChange}
+                        maxLength={5000}
                         required
                     />
                 </Field>
@@ -309,6 +314,7 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                         className={FIELD_CLASS}
                         value={formData.jobResponsibilities}
                         onChange={handleChange}
+                        maxLength={5000}
                         required
                     />
                 </Field>
@@ -320,12 +326,13 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
                         className={FIELD_CLASS}
                         value={formData.jobRequirements}
                         onChange={handleChange}
+                        maxLength={5000}
                         required
                     />
                 </Field>
             </Section>
 
-            <Section title="Listing Expiry">
+            <Section title="Listing expiry">
                 <Field label="Expires on" error={getFieldError("expireAt")}>
                     <input
                         name="expireAt"
@@ -361,18 +368,31 @@ const JobForm = ({ mode, initialValues, onSubmit }: Props) => {
     );
 };
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-lg font-semibold text-ink">{title}</h2>
-        <div className="space-y-4">{children}</div>
+const Section = ({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: React.ReactNode;
+}) => (
+    <section className="rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
+        <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
+        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        <div className="mt-5 space-y-4">{children}</div>
     </section>
 );
 
 const Field = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
     <label className="block">
-        <span className="mb-2 block text-sm font-medium text-ink">{label}</span>
+        <span className="mb-1.5 block text-sm font-semibold text-ink">{label}</span>
         {children}
-        {error && <span className="mt-1.5 block text-xs font-medium text-warning">{error}</span>}
+        {error && (
+            <span role="alert" className="mt-1.5 block text-xs font-medium text-danger">
+                {error}
+            </span>
+        )}
     </label>
 );
 

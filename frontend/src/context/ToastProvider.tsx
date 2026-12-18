@@ -108,12 +108,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           return (
             <div
               key={toast.id}
-              className={`toast-enter pointer-events-auto relative w-full overflow-hidden ${style.wrap}`}
-              role="status"
+              className={`toast-enter pointer-events-auto relative w-full overflow-hidden rounded-xl ${style.wrap}`}
+              role={toast.type === "error" ? "alert" : "status"}
             >
               <div className="flex items-start gap-3 px-3.5 py-3.5">
                 <span
-                  className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center shadow-sm ${style.iconWrap}`}
+                  className={`mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg shadow-sm ${style.iconWrap}`}
                 >
                   <Icon size={14} strokeWidth={2.6} />
                 </span>
@@ -127,7 +127,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
                 <button
                   type="button"
                   onClick={() => removeToast(toast.id)}
-                  className={`shrink-0 cursor-pointer p-0.5 transition-colors ${style.close}`}
+                  className={`-m-1 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors ${style.close}`}
                   aria-label="Dismiss notification"
                 >
                   <FiX size={14} />
