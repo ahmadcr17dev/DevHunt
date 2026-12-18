@@ -11,7 +11,7 @@ import StatusBadge from "./ui/StatusBadge";
 import { API } from "../config/api";
 import { useToast } from "../context/useToast";
 import { APPLICATION_STATUSES, APPLICATION_STATUS_META, type ApplicationStatus } from "../constants/status";
-import { categoryIcon } from "../constants/categoryIcons";
+import { CategoryIcon } from "../constants/categoryIcons";
 import { timeAgo } from "../utils/format";
 
 type ApplicationJob = {
@@ -152,15 +152,13 @@ const MyApplications = () => {
                             const job = jobOf(app);
                             const id = jobIdOf(app);
                             const meta = APPLICATION_STATUS_META[app.status] ?? APPLICATION_STATUS_META.pending;
-                            const Icon = categoryIcon(job?.jobCategory);
-
                             return (
                                 <li
                                     key={app._id}
                                     className="group relative flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card transition-all hover:border-accent/40 hover:shadow-raised sm:flex-row sm:items-center sm:p-6"
                                 >
                                     <span className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent sm:flex">
-                                        <Icon size={19} aria-hidden="true" />
+                                        <CategoryIcon category={job?.jobCategory} size={19} aria-hidden="true" />
                                     </span>
                                     <div className="min-w-0 flex-1">
                                         <h2 className="truncate font-display text-base font-semibold text-ink sm:text-lg">

@@ -120,7 +120,7 @@ The **Settings** page (in the navbar for job seekers, in the dashboard sidebar f
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
 
-1. **Malware guard** (`scripts/check-malware.sh`). This repository was infected more than once by injected `init` scripts. The guard fails if an `init` file, a `node init` npm script, or code hidden after a long run of spaces appears. Nothing is installed until it passes. You can run it locally with `bash scripts/check-malware.sh`.
+1. **Malware guard** (the first job in `ci.yml`). This repository was infected more than once by injected `init` scripts. The guard fails if an `init` file, a `node init` npm script, or code hidden after a long run of spaces appears. Nothing is installed until it passes.
 2. **Backend:** the TypeScript build, which also type-checks the code.
 3. **Frontend:** ESLint and the production build.
 
