@@ -22,7 +22,7 @@ import SaveJobButton from "./SaveJobButton";
 import Modal from "./ui/Modal";
 import EmptyState from "./ui/EmptyState";
 import { formatDate, formatSalary, isJobOpen, type Job } from "../constants/job";
-import { categoryIcon } from "../constants/categoryIcons";
+import { CategoryIcon } from "../constants/categoryIcons";
 import { daysUntil, timeAgo } from "../utils/format";
 
 const COVER_LETTER_MAX = 2000;
@@ -259,7 +259,6 @@ const JobDetails = () => {
     const requirements = splitLines(job.jobRequirements);
     const hasSalary = job.minSalary > 0 || job.maxSalary > 0;
     const salary = hasSalary ? formatSalary(job.minSalary, job.maxSalary, job.salaryCurrency || "", job.salaryType) : null;
-    const CategoryIcon = categoryIcon(job.jobCategory);
     const daysLeft = daysUntil(job.expireAt);
     const isEmployer = user?.role === "employer";
     // Only seekers and guests see apply controls; guests are sent to log in first
@@ -316,7 +315,7 @@ const JobDetails = () => {
 
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                         <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-                            <CategoryIcon size={24} aria-hidden="true" />
+                            <CategoryIcon category={job.jobCategory} size={24} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                             <p className="text-sm font-semibold text-accent">{job.companyName}</p>

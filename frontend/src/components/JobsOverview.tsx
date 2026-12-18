@@ -11,7 +11,7 @@ import EmptyState from "./ui/EmptyState";
 import StatusBadge from "./ui/StatusBadge";
 import { formatSalary, isJobOpen, type Job } from "../constants/job";
 import { JOB_STATE_META, jobState } from "../constants/status";
-import { categoryIcon } from "../constants/categoryIcons";
+import { CategoryIcon } from "../constants/categoryIcons";
 import { timeAgo } from "../utils/format";
 
 const PRIMARY_LINK =
@@ -173,7 +173,6 @@ const ICON_BUTTON =
 
 const OverviewCard = ({ job, applicants, onDelete }: { job: Job; applicants: number; onDelete: () => void }) => {
     const state = JOB_STATE_META[jobState(job)];
-    const Icon = categoryIcon(job.jobCategory);
     const hasSalary = job.minSalary > 0 || job.maxSalary > 0;
 
     return (
@@ -181,7 +180,7 @@ const OverviewCard = ({ job, applicants, onDelete }: { job: Job; applicants: num
             <div className="flex-1 p-5">
                 <div className="flex items-start justify-between gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                        <Icon size={18} aria-hidden="true" />
+                        <CategoryIcon category={job.jobCategory} size={18} aria-hidden="true" />
                     </span>
                     <StatusBadge label={state.label} badge={state.badge} dot={state.dot} />
                 </div>
