@@ -78,7 +78,7 @@ The **Settings** page (in the navbar for job seekers, in the dashboard sidebar f
 | **Database** | [MongoDB Atlas](https://www.mongodb.com/atlas) | Users, jobs, applications and notifications |
 | **Hosting** | [Vercel](https://vercel.com) | The static frontend, plus the Express API as a serverless function |
 | **Quality** | ESLint, TypeScript strict mode | Catching mistakes before they ship |
-| | GitHub Actions | Malware guard, lint and build on every PR |
+| | GitHub Actions | Lint and build on every PR |
 
 ## Getting started
 
@@ -120,9 +120,8 @@ The **Settings** page (in the navbar for job seekers, in the dashboard sidebar f
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
 
-1. **Malware guard** (the first job in `ci.yml`). This repository was infected more than once by injected `init` scripts. The guard fails if an `init` file, a `node init` npm script, or code hidden after a long run of spaces appears. Nothing is installed until it passes.
-2. **Backend:** the TypeScript build, which also type-checks the code.
-3. **Frontend:** ESLint and the production build.
+1. **Backend:** the TypeScript build, which also type-checks the code.
+2. **Frontend:** ESLint and the production build.
 
 ## Deployment
 

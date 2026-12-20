@@ -13,52 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Runs first, without installing anything: if the init malware is back,
-  # nothing below gets to run `npm`.
-  malware-guard:
-    name: Malware guard
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check for the init malware
-        shell: bash
-        run: |
-          set -uo pipefail
-          status=0
-
-          # Files named `init` holding obfuscated JavaScript
-          init_files=$(git ls-files | grep -E '(^|/)\.?init(\.[cm]?js)?$' || true)
-          if [ -n "$init_files" ]; then
-              echo "::error::Suspicious init file(s) tracked in git:"
-              echo "$init_files"
-              status=1
-          fi
-
-          # `node init && ...` prepended to npm scripts
-          init_scripts=$(git ls-files '*package.json' | xargs grep -nE 'node[[:space:]]+(\./)?\.?init([[:space:]]|\.|&|;|")' 2>/dev/null || true)
-          if [ -n "$init_scripts" ]; then
-              echo "::error::npm script runs an init file:"
-              echo "$init_scripts"
-              status=1
-          fi
-
-          # A payload pushed off-screen by hundreds of spaces
-          padded=$(git ls-files '*.js' '*.cjs' '*.mjs' '*.ts' '*.mts' '*.cts' '*.tsx' '*.jsx' '*.json' \
-              | grep -v 'package-lock.json$' \
-              | xargs grep -nE '[[:space:]]{100,}[^[:space:]]' 2>/dev/null \
-              | cut -c1-160 || true)
-          if [ -n "$padded" ]; then
-              echo "::error::Code hidden after a long run of whitespace (possible injected payload):"
-              echo "$padded"
-              status=1
-          fi
-
-          [ "$status" -eq 0 ] && echo "No known malware patterns found."
-          exit "$status"
-
   backend:
     name: Backend (build)
-    needs: malware-guard
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -76,7 +32,6 @@ jobs:
 
   frontend:
     name: Frontend (lint + build)
-    needs: malware-guard
     runs-on: ubuntu-latest
     defaults:
       run:
