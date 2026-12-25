@@ -8,10 +8,11 @@ import {
     GetEmployerStats,
 } from "../controllers/ApplicationController";
 import { Protect, EmployerOnly, JobSeekerOnly } from "../middlewares/AuthMiddleware";
+import { applyLimit } from "../middlewares/limiters";
 
 const ApplicationRouter = express.Router();
 
-ApplicationRouter.post("/apply/:jobId", Protect, JobSeekerOnly, ApplyToJob);
+ApplicationRouter.post("/apply/:jobId", Protect, JobSeekerOnly, applyLimit, ApplyToJob);
 ApplicationRouter.get("/my", Protect, JobSeekerOnly, GetMyApplications);
 ApplicationRouter.delete("/:applicationId", Protect, JobSeekerOnly, WithdrawApplication);
 

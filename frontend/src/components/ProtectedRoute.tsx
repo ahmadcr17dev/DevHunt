@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useAuth, type Role } from "../context/AuthContext";
 import { useToast } from "../context/useToast";
+import ConnectionError from "./ConnectionError";
 import Loader from "./Loader";
 
 type Props = {
@@ -21,10 +22,13 @@ const RedirectWithToast = ({ to, message }: { to: string; message: string }) => 
 };
 
 const ProtectedRoute = ({ role, requireCompleteProfile = false }: Props) => {
-    const { user, loadingUser } = useAuth();
+    const { user, loadingUser, sessionUnavailable, retrySession } = useAuth();
     const location = useLocation();
 
     if (loadingUser) return <Loader />;
+
+    // Not knowing who this is differs from knowing they are signed out
+    if (!user && sessionUnavailable) return <ConnectionError onRetry={retrySession} />;
 
     if (!user) {
         const next = encodeURIComponent(location.pathname + location.search);

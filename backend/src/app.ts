@@ -8,7 +8,7 @@ import UserRouter from "./routes/UserRoute";
 import JobRouter from "./routes/JobRoute";
 import ApplicationRouter from "./routes/ApplicationRoute";
 import NotificationRouter from "./routes/NotificationRoute";
-import RateLimit from "./middlewares/RateLimit";
+import { ServiceUnavailableError } from "./utils/errors";
 
 dotenv.config();
 
@@ -71,23 +71,11 @@ app.get("/api/health", async (_req, res) => {
 });
 
 // Every other API route needs the database: wait for it instead of failing on a cold start
-app.use("/api", async (_req, res, next) => {
+app.use("/api", async (_req, _res, next) => {
     if (!isDatabaseConnected()) await ConnectDatabase();
-    if (!isDatabaseConnected()) {
-        return res.status(503).json({
-            success: false,
-            message: "Service temporarily unavailable. Please try again in a moment.",
-        });
-    }
-    next();
+    // ConnectDatabase has already logged the reason
+    next(isDatabaseConnected() ? undefined : new ServiceUnavailableError());
 });
-
-const authLimiter = RateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
-app.use("/api/auth/login", authLimiter);
-app.use("/api/auth/register", authLimiter);
-// Both check the current password, so they need the same brake against guessing
-app.use("/api/auth/password", authLimiter);
-app.use("/api/auth/account", authLimiter);
 
 app.use("/api/auth", UserRouter);
 app.use("/api/job", JobRouter);
@@ -104,6 +92,13 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const status = (err as { status?: number })?.status;
     if (status && status >= 400 && status < 500) {
         return res.status(status).json({ success: false, message: "Bad request" });
+    }
+    if (err instanceof ServiceUnavailableError) {
+        if (err.cause) console.error("Service unavailable:", err.cause);
+        return res.status(503).json({
+            success: false,
+            message: "Service temporarily unavailable. Please try again in a moment.",
+        });
     }
     console.error("Unhandled error:", err);
     res.status(500).json({ success: false, message: "Internal Server Error" });
