@@ -52,6 +52,9 @@ interface AuthContextType {
   logout: () => Promise<void>;
   ClearMessage: () => void;
   loadingUser: boolean;
+  /** The server could not be reached, so it is not known whether the visitor is signed in. */
+  sessionUnavailable: boolean;
+  retrySession: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>(null!);
@@ -59,12 +62,31 @@ const AuthContext = createContext<AuthContextType>(null!);
 /** 401s from these mean "wrong credentials", not "session expired". */
 const SESSION_EXEMPT_URLS = [API.login, API.logout, API.changePassword, API.deleteAccount];
 
+/** Waits before asking again when the session check fails for any reason other than 401. */
+const SESSION_RETRY_DELAYS_MS = [1000, 2000];
+
+/** The signed-in user, or null if there is no valid session. Throws if the server cannot say. */
+const fetchSessionUser = async (signal: AbortSignal): Promise<User | null> => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await axios.get(API.profile, { withCredentials: true, signal });
+      return res.data.user;
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) return null;
+      if (signal.aborted || attempt >= SESSION_RETRY_DELAYS_MS.length) throw err;
+      await new Promise((resolve) => setTimeout(resolve, SESSION_RETRY_DELAYS_MS[attempt]));
+    }
+  }
+};
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const toast = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const [sessionCheck, setSessionCheck] = useState(0);
 
   // The latest user, readable from the axios interceptor without re-registering it
   const userRef = useRef<User | null>(null);
@@ -85,6 +107,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       ) {
         userRef.current = null;
         setUser(null);
+        setSessionUnavailable(false);
         toast.warning("Your session has expired. Please sign in again.");
       }
       return Promise.reject(err);
@@ -93,17 +116,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [toast]);
 
   useEffect(() => {
-    const fetchUser = async () => {
+    const controller = new AbortController();
+    const checkSession = async () => {
       try {
-        const res = await axios.get(API.profile, { withCredentials: true });
-        setUser(res.data.user);
+        const sessionUser = await fetchSessionUser(controller.signal);
+        // Nothing to clear when there is no session: someone may have signed in meanwhile
+        if (!controller.signal.aborted && sessionUser) setUser(sessionUser);
       } catch {
-        setUser(null);
+        if (!controller.signal.aborted) setSessionUnavailable(true);
       } finally {
-        setLoadingUser(false);
+        if (!controller.signal.aborted) setLoadingUser(false);
       }
     };
-    fetchUser();
+    void checkSession();
+    return () => controller.abort();
+  }, [sessionCheck]);
+
+  const retrySession = useCallback(() => {
+    setSessionUnavailable(false);
+    setLoadingUser(true);
+    setSessionCheck((n) => n + 1);
   }, []);
 
   const register = async ({
@@ -181,6 +213,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       toast.warning("Signed out locally. Server logout may have failed.");
     } finally {
       setUser(null);
+      setSessionUnavailable(false);
     }
   };
 
@@ -201,6 +234,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         login,
         ClearMessage,
         loadingUser,
+        sessionUnavailable,
+        retrySession,
       }}
     >
       {children}

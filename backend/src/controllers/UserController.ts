@@ -3,6 +3,7 @@ import UserModel from "../models/UserModel";
 import bcrypt from "bcrypt";
 import Jwt from "jsonwebtoken";
 import { AuthRequest } from "../middlewares/AuthMiddleware";
+import { refundRateLimits } from "../middlewares/RateLimit";
 import { authCookieOptions, clearAuthCookieOptions } from "../utils/cookieOptions";
 import { asString, EMAIL_REGEX, isDuplicateKeyError } from "../utils/sanitize";
 import { deleteUserCascade } from "../utils/cascade";
@@ -126,6 +127,9 @@ const login = async (req: Request, res: Response) => {
         if (!passwordMatches) {
             return res.status(401).json({ success: false, message: GENERIC_LOGIN_ERROR });
         }
+
+        // Only failed logins use up the limit
+        await refundRateLimits(res);
 
         const token = Jwt.sign({ id: user._id, role: user.role }, process.env.JWT_TOKEN!, {
             expiresIn: "7d",

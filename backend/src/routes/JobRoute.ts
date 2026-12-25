@@ -12,15 +12,16 @@ import {
     UpdateJob,
 } from "../controllers/JobController";
 import { Protect, EmployerOnly, JobSeekerOnly } from "../middlewares/AuthMiddleware";
+import { createJobLimit, searchLimit } from "../middlewares/limiters";
 
 const JobRouter = express.Router();
 
 // public
-JobRouter.get("/getalljobs", GetAllJobs);
+JobRouter.get("/getalljobs", searchLimit, GetAllJobs);
 JobRouter.get("/getjobsbyid/:id", GetJobsByID);
 
 // employer
-JobRouter.post("/createjob", Protect, EmployerOnly, CreateJob);
+JobRouter.post("/createjob", Protect, EmployerOnly, createJobLimit, CreateJob);
 JobRouter.get("/getmyjobs", Protect, EmployerOnly, GetMyJobs);
 JobRouter.patch("/updatejob/:id", Protect, EmployerOnly, UpdateJob);
 JobRouter.delete("/deletejob/:id", Protect, EmployerOnly, DeleteJob);
